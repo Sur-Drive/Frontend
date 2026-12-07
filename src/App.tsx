@@ -132,6 +132,7 @@ import RidePayment from "./pages/Passenger/Ride/RidePayment";
 import TripReceipt from "./pages/Passenger/Ride/TripReceipt";
 import RidePaymentCallback from "./pages/Passenger/Ride/RidePaymentCallback";
 import PassengerCallLayout from "./components/passenger/PassengerCallLayout";
+import RideV2Routes from "./pages/Passenger/RideV2/RideV2Routes";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -592,6 +593,11 @@ function AppRoutes() {
             <Route path="/passenger/account/support/tickets/:ticketId" element={<TicketConversation />} />
 
             {/* <Route path="/passenger/wallet" element={<PassengerWallet /> /> */}
+
+            <Route
+  path="/passenger/ride-v2/*"
+  element={<RideV2Routes />}
+/>
           </Route>
           </Route>
         </Routes>
