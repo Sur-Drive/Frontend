@@ -27,7 +27,7 @@ export default function AccountTypePickerSheet({
       />
 
       <div className="relative w-full max-w-[430px] rounded-t-[32px] bg-white px-6 pb-8 pt-3">
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-300" />
+        <div className="w-10 h-1 mx-auto mb-4 bg-gray-300 rounded-full" />
 
         <h2 className="text-center text-2xl font-bold text-[#2b2b2b]">
           Account type
