@@ -1,4 +1,5 @@
 import type { DriverVehicle, VehicleDocKind } from "../api/accountVehicle";
+import { formatDate } from "./assessment";
 
 export type DocStatus =
   | "expiring"
@@ -23,13 +24,12 @@ export interface VehicleDocument {
 
 const DOCS: { key: string; kind: VehicleDocKind; label: string; field: string }[] = [
   { key: "vehicle-license", kind: "license", label: "Vehicle License", field: "vehicleLicense" },
-  { key: "road-worthiness", kind: "roadworthiness", label: "Vehicle Road Worthiness", field: "roadworthiness" },
+  { key: "road-worthiness", kind: "roadworthiness", label: "Road Worthiness", field: "roadworthiness" },
   { key: "drivers-license", kind: "drivers-license", label: "Driver's License", field: "driversLicense" },
-  { key: "ownership", kind: "ownership", label: "Ownership Document", field: "ownershipDocument" },
+  { key: "insurance", kind: "insurance", label: "Insurance", field: "insurance" },
 ];
 
-const fmt = (d: Date) =>
-  d.toLocaleDateString("en-NG", { month: "short", day: "numeric", year: "numeric" });
+const fmt = formatDate;
 
 /** Accepts ISO dates or MM/YYYY. */
 function parseExpiry(v?: string): Date | null {

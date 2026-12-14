@@ -6,12 +6,18 @@ import {
   DESTINATION_PIN_ANCHOR,
   startPinHtml,
   START_PIN_ANCHOR,
-  userLocationPinHtml,
-  USER_LOCATION_ANCHOR,
 } from "../../components/map/mapMarkerIcons";
 import { useCurrentLocation } from "../../hooks/useCurrentLocation";
 import { loadGoogleMaps } from "../../lib/googleMaps";
 import { useDriverLiveLocation } from "../hooks/useDriverLiveLocation";
+import { useSmoothPosition } from "../hooks/useSmoothPosition";
+import {
+  driverCarPinHtml,
+  driverRadarHtml,
+  DRIVER_CAR_ANCHOR,
+  DRIVER_RADAR_ANCHOR,
+} from "../lib/driverMarker";
+import RecenterButton from "./RecenterButton";
 
 type LatLng = { lat: number; lng: number };
 
@@ -46,6 +52,7 @@ export default function DriverRideMap({
   pickupCoords,
   dropoffCoords,
   heading,
+  waiting = false,
   children,
 }: {
   pickupAddress?: string;
@@ -54,6 +61,8 @@ export default function DriverRideMap({
   dropoffCoords?: LatLng;
   /** which point the driver is heading to right now */
   heading: "pickup" | "dropoff";
+  /** Pulse the radar around the car (e.g. while waiting for the passenger at pickup). */
+  waiting?: boolean;
   children?: ReactNode;
 }) {
   const { coords: firstFix } = useCurrentLocation();
@@ -78,6 +87,11 @@ export default function DriverRideMap({
   }, [dropoffAddress, dropoffCoords?.lat, dropoffCoords?.lng]);
 
   const me: LatLng | null = coords ? { lat: coords.latitude, lng: coords.longitude } : null;
+  // The car on the map glides between GPS fixes and turns the way you drive.
+  // (`me` above stays raw so routing is not recalculated on every animation frame.)
+  const car = useSmoothPosition(
+    coords ? { lat: coords.latitude, lng: coords.longitude, heading: live?.heading } : null,
+  );
   const target = heading === "pickup" ? pickup : dropoff;
 
   // Map starts centred on the driver; after that the camera is driven by fitBounds below.
@@ -86,12 +100,15 @@ export default function DriverRideMap({
 
   const markers = useMemo<MapMarkerSpec[]>(() => {
     const m: MapMarkerSpec[] = [];
-    if (me) m.push({ id: "me", ...me, html: userLocationPinHtml, anchor: USER_LOCATION_ANCHOR });
+    if (car && waiting)
+      m.push({ id: "me-radar", lat: car.lat, lng: car.lng, html: driverRadarHtml, anchor: DRIVER_RADAR_ANCHOR });
+    if (car)
+      m.push({ id: "me", lat: car.lat, lng: car.lng, html: driverCarPinHtml(car.heading), anchor: DRIVER_CAR_ANCHOR });
     if (pickup) m.push({ id: "pickup", ...pickup, html: startPinHtml, anchor: START_PIN_ANCHOR });
     if (dropoff)
       m.push({ id: "dropoff", ...dropoff, html: destinationPinHtml(), anchor: DESTINATION_PIN_ANCHOR });
     return m;
-  }, [me?.lat, me?.lng, pickup, dropoff]);
+  }, [car, waiting, pickup, dropoff]);
 
   // Route driver -> target, drawn as a purple line; falls back to a straight
   // line if the Directions API isn't enabled for the key.
@@ -147,6 +164,28 @@ export default function DriverRideMap({
     map.fitBounds(b, { top: 130, bottom: 40, left: 40, right: 40 });
   }, [map, path, heading, target?.lat, target?.lng]);
 
+  // The camera frames the route (above). Dragging the map, or pressing the
+  // locate button, lets the driver follow their own car instead.
+  const [following, setFollowing] = useState(false);
+  useEffect(() => {
+    if (!map) return;
+    const l = map.addListener("dragstart", () => setFollowing(false));
+    return () => l.remove();
+  }, [map]);
+  useEffect(() => {
+    if (!map || !following || !car) return;
+    map.setCenter({ lat: car.lat, lng: car.lng });
+  }, [map, following, car?.lat, car?.lng]);
+  // A new leg (pickup -> dropoff) re-frames the route, so stop following.
+  useEffect(() => setFollowing(false), [heading]);
+  const locateMe = () => {
+    if (map && car) {
+      map.setZoom(Math.max(map.getZoom() ?? 16, 17));
+      map.setCenter({ lat: car.lat, lng: car.lng });
+    }
+    setFollowing(true);
+  };
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-gray-100">
       {initialCenter.current ? (
@@ -160,9 +199,12 @@ export default function DriverRideMap({
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <div className="w-10 h-10 mb-3 border-4 border-red-500 rounded-full border-t-transparent animate-spin" />
+          <div className="w-10 h-10 mb-3 border-4 border-[#6E43A3] rounded-full border-t-transparent animate-spin" />
           <p className="text-sm font-medium text-gray-600">Getting your location...</p>
         </div>
+      )}
+      {!following && initialCenter.current && (
+        <RecenterButton onClick={locateMe} className="absolute bottom-4 right-4 z-20" />
       )}
       <div className="pointer-events-none absolute inset-0 z-20 [&>*]:pointer-events-auto">{children}</div>
     </div>

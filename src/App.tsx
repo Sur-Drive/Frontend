@@ -18,7 +18,10 @@ import SignInPage from "./Rider/pages/SiginPage";
 import RegisterPage from "./Rider/pages/RegisterPage";
 import OtpPage from "./Rider/pages/OtpPage";
 import PersonalInformationPage from "./Rider/pages/PersonalInformationPage";
-import VehicleInformationPage from "./Rider/pages/VehicleInformationPage";
+import VehicleBasicsPage from "./Rider/pages/VehicleBasicsPage";
+import AssessmentFlowPage from "./Rider/pages/assessment/AssessmentFlowPage";
+import AssessmentResultPage from "./Rider/pages/assessment/AssessmentResultPage";
+import AssessmentRequiredPage from "./Rider/pages/assessment/AssessmentRequiredPage";
 import DriversLicensePage from "./Rider/pages/DriversLicensePage";
 import VehicleInspectionPage from "./Rider/pages/VehicleInspectionPage";
 import FaceVerificationPage from "./Rider/pages/FaceVerificationPage";
@@ -169,6 +172,9 @@ const NO_NAV_PAGES = [
   "/driver/earnings",
   "/driver/account",
   "/driver/rate-passenger",
+  "/driver/assessment",
+  "/driver/assessment-required",
+  "/driver/assessment/result",
   "/access-list",
   "/admin/login",
   "/admin/dashboard",
@@ -302,7 +308,7 @@ function AppRoutes() {
           />
           <Route
             path="/register/vehicle-information"
-            element={<RiderFrame><VehicleInformationPage /></RiderFrame>}
+            element={<RiderFrame><VehicleBasicsPage /></RiderFrame>}
           />
           <Route path="/register/license" element={<RiderFrame><DriversLicensePage /></RiderFrame>} />
           <Route
@@ -321,6 +327,9 @@ function AppRoutes() {
           {/* Public share link, no login: GET /rides/trip/:token */}
           <Route path="/trip/:token" element={<RiderFrame><SharedTripPage /></RiderFrame>} />
           <Route path="/driver/home" element={<RiderFrame><DriverHomePage /></RiderFrame>} />
+          <Route path="/driver/assessment" element={<RiderFrame><AssessmentFlowPage /></RiderFrame>} />
+          <Route path="/driver/assessment/result" element={<RiderFrame><AssessmentResultPage /></RiderFrame>} />
+          <Route path="/driver/assessment-required" element={<RiderFrame><AssessmentRequiredPage /></RiderFrame>} />
           <Route path="/driver/ride" element={<RiderFrame><DriverRideFlowPage /></RiderFrame>} />
           <Route path="/driver/rides" element={<RiderFrame><RideHistoryPage /></RiderFrame>} />
           <Route path="/driver/earnings" element={<RiderFrame><EarningsPage /></RiderFrame>} />

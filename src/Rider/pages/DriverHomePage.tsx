@@ -428,12 +428,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronsRight, ChevronsLeft, Star, MapPin, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronRight, Star, X } from "lucide-react";
 import AddressAutocompleteInput from "../../components/map/AddressAutocompleteInput";
 import CollapsibleSheet from "../components/CollapsibleSheet";
 import { TopBar } from "../components/MapBackdrop";
 import RiderMap from "../components/RiderMap";
 import DriverBottomNav from "../components/DriverBottomNav";
+import SlideToConfirm from "../components/SlideToConfirm";
+import RideRequestCard from "../components/RideRequestCard";
+import { backdropMotion, sheetMotion } from "../components/motion";
 import { useRegisterDeviceToken } from "../hooks/useDeviceToken";
 import { useCurrentLocation } from "../../hooks/useCurrentLocation";
 import { useDriverLiveLocation } from "../hooks/useDriverLiveLocation";
@@ -448,12 +452,18 @@ import {
   useDriverRideDetails,
 } from "../hooks/useDriverRideDetails";
 import { useRideOffers, type RideOffer } from "../hooks/useRideSocket";
-import { useDeclineMatch } from "../hooks/useDriverRide";
-import { naira } from "../lib/rideMap";
+import {
+  useAcceptMatch,
+  useDeclineMatch,
+  useEnRoute,
+  useEta,
+} from "../hooks/useDriverRide";
+import { mapEta } from "../lib/rideMap";
 import { useReceivedRatings } from "../hooks/useRatings";
 import { useEarningsSummary } from "../hooks/useEarnings";
 import { getPeriod } from "../lib/earningsMap";
 import { getFcmToken, getStoredFcmToken, storeFcmToken } from "../lib/fcm";
+import { useVehicleAssessment } from "../hooks/useAssessment";
 
 export default function DriverHomePage() {
   const navigate = useNavigate();
@@ -467,6 +477,7 @@ export default function DriverHomePage() {
   const gpsCoords: any = liveLoc;
   const status = useAvailabilityStatus();
   const goOnline = useGoOnline();
+  const { assessment, isSuccess: assessmentLoaded } = useVehicleAssessment();
   const goOffline = useGoOffline();
   const sendLocation = useUpdateLocation();
   const isOnline = status.data === true;
@@ -501,10 +512,27 @@ export default function DriverHomePage() {
   // Live ride offers over Socket.IO (events.html: ride.offer_sent).
   const { offer, secondsLeft, connected, clearOffer } = useRideOffers(isOnline);
   const declineOffer = useDeclineMatch();
+  const acceptOffer = useAcceptMatch();
+  const goEnRoute = useEnRoute();
+  const [offerError, setOfferError] = useState<string | null>(null);
   // The offer event only carries ids / distance / ETA, so load the ride itself
   // (GET /rides/driver/:rideId) to show the fare, pickup and dropoff.
   const offerRide = useDriverRideDetails(offer?.rideId).data;
   const offerFare = offer?.estimatedFare ?? offerRide?.fare;
+  // How long the trip itself is (pickup -> dropoff), for the request card.
+  const tripEta = useEta(
+    offerRide?.pickupCoords && offerRide?.dropoffCoords
+      ? {
+          originLat: offerRide.pickupCoords.lat,
+          originLng: offerRide.pickupCoords.lng,
+          destLat: offerRide.dropoffCoords.lat,
+          destLng: offerRide.dropoffCoords.lng,
+        }
+      : null,
+  );
+  const tripEtaView = tripEta.data ? mapEta(tripEta.data) : {};
+  const offerTripDuration = offerRide?.tripDuration ?? tripEtaView.duration;
+  const offerTripDistance = offerRide?.tripDistance ?? tripEtaView.distance;
   // Who is asking for the ride (name / photo / rating) so the driver knows
   // the passenger before accepting. Name is "Passenger" until the ride loads.
   const offerPassengerName =
@@ -545,7 +573,37 @@ export default function DriverHomePage() {
       },
     );
 
+  // Drag-to-accept on the request card: accept the match, tell the backend we
+  // are on our way, then open the ride screen already on the "heading to pickup" step.
+  const acceptCurrentOffer = async () => {
+    if (!offer) return;
+    setOfferError(null);
+    try {
+      await acceptOffer.mutateAsync(offer.rideId);
+      await goEnRoute.mutateAsync(offer.rideId);
+      const o = { ...offer, estimatedFare: offerFare, pickupAddress: offerPickup };
+      clearOffer();
+      navigate(`/driver/ride?rideId=${encodeURIComponent(o.rideId)}`, {
+        state: { rideId: o.rideId, offer: o, accepted: true },
+      });
+    } catch (e: any) {
+      setOfferError(e?.message ?? "Couldn't accept this ride. Please try again.");
+    }
+  };
+  const declineCurrentOffer = () => {
+    if (!offer) return;
+    declineOffer.mutate({ rideId: offer.rideId, reason: "Declined" });
+    clearOffer();
+  };
+  // A new request starts with a clean slate.
+  useEffect(() => setOfferError(null), [offer?.rideId]);
+
   const handleOnline = () => {
+    // Expired vehicle assessment: can't take new trips until re-assessed.
+    if (assessmentLoaded && assessment.fromApi && assessment.status === "expired") {
+      navigate("/driver/assessment-required");
+      return;
+    }
     if (!gpsCoords) {
       setAvailError(
         "Can't get your GPS location. Turn on Location (GPS) and allow it for this app, then try again.",
@@ -607,11 +665,19 @@ export default function DriverHomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const plural = (n: number) => `${n} min${n === 1 ? "" : "s"}`;
+  const tripLabel =
+    offerTripDuration || offerTripDistance
+      ? `${[offerTripDuration, offerTripDistance && `(${offerTripDistance})`]
+          .filter(Boolean)
+          .join(" ")} trip`
+      : "Trip";
+
   return (
     <div className="font-outfit relative flex h-[100dvh] w-full flex-col overflow-hidden bg-white">
       {/* ========================= MAP ========================== */}
       <div className="relative flex-1 min-h-0">
-        <RiderMap focus={focus}>
+        <RiderMap focus={focus} waiting={isOnline}>
           {searchOpen ? (
             <div className="absolute inset-x-0 top-0 z-40 px-4 pt-[calc(env(safe-area-inset-top,0px)+16px)]">
               <div className="flex items-center gap-2 py-1 pl-4 pr-1 bg-white rounded-full shadow-md">
@@ -645,19 +711,25 @@ export default function DriverHomePage() {
             <TopBar onSearch={() => setSearchOpen(true)} />
           )}
 
-          {/* Online -> Offline toggle pill (top bar), only shown while online */}
+          {/* Online status pill (top bar): blinking dot + tap to go offline */}
           {isOnline && !searchOpen && (
-            <div className="absolute left-1/2 top-[calc(env(safe-area-inset-top,0px)+16px)] z-30 w-[calc(100%-96px)] max-w-[260px] -translate-x-1/2">
+            <div className="absolute left-1/2 top-[calc(env(safe-area-inset-top,0px)+16px)] z-30 w-[calc(100%-112px)] max-w-[240px] -translate-x-1/2">
               <button
                 type="button"
                 onClick={handleOffline}
                 disabled={goOffline.isPending}
-                className="flex w-full items-center justify-between rounded-full bg-[#B9BFC9] px-3 py-2.5 text-sm font-semibold text-white shadow-md transition"
+                aria-label="Go offline"
+                className="flex h-11 w-full items-center justify-between gap-2 rounded-full bg-white pl-4 pr-1.5 text-sm font-semibold text-[#1F2937] shadow-md transition active:scale-[0.98] disabled:opacity-60"
               >
-                <ChevronsLeft size={18} />
-                <span>Go Offline</span>
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-white/30">
-                  <ChevronsLeft size={14} />
+                <span className="flex items-center gap-2">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="sd-dot-ping absolute inset-0 rounded-full bg-[#12B76A]" />
+                    <span className="sd-blink relative h-2.5 w-2.5 rounded-full bg-[#12B76A]" />
+                  </span>
+                  Online
+                </span>
+                <span className="rounded-full bg-[#FDECEC] px-3 py-2 text-xs font-bold text-[#E53935]">
+                  {goOffline.isPending ? "Going offline…" : "Go offline"}
                 </span>
               </button>
               {availError && (
@@ -687,42 +759,51 @@ export default function DriverHomePage() {
           )
         }
       >
-        {!isOnline && (
-          <>
-            <p className="mb-2 text-center text-sm text-[#4B5768]">
-              Go online to get more bookings
-            </p>
-
-            <button
-              type="button"
-              onClick={handleOnline}
-              disabled={goOnline.isPending}
-              className="flex w-full items-center justify-between rounded-2xl bg-[#12B76A] px-2 py-3 text-base font-bold text-white shadow-sm transition active:scale-[0.99]"
-            >
-              <span className="flex items-center justify-center w-8 h-8 border-2 rounded-xl border-white/70">
-                <ChevronsRight size={18} />
-              </span>
-              <span>
-                {goOnline.isPending ? "Going online..." : "Drag to go Online"}
-              </span>
-              <ChevronsRight size={18} />
-            </button>
-          </>
-        )}
-
-        {isOnline && (
-          <p className="mt-2 text-center text-xs text-[#4B5768]">
-            {connected ? (
-              <span className="font-semibold text-[#12B76A]">
-                You're online, waiting for rides
-              </span>
-            ) : (
-              <span className="font-semibold text-[#E53935]">Connecting…</span>
+        {/* status */}
+        <div className="flex items-center gap-3 pb-3 pt-1">
+          <span className="relative flex h-3 w-3 shrink-0">
+            {isOnline && connected && (
+              <span className="sd-dot-ping absolute inset-0 rounded-full bg-[#12B76A]" />
             )}
-          </p>
+            <span
+              className={`relative h-3 w-3 rounded-full ${
+                !isOnline
+                  ? "bg-[#9AA5B8]"
+                  : connected
+                    ? "sd-blink bg-[#12B76A]"
+                    : "sd-blink bg-[#F59E0B]"
+              }`}
+            />
+          </span>
+          <div className="min-w-0">
+            <p className="text-base font-bold leading-tight text-[#1F2937]">
+              {!isOnline
+                ? "You're offline"
+                : connected
+                  ? "You're online"
+                  : "Connecting…"}
+            </p>
+            <p className="text-xs text-[#6B7689]">
+              {!isOnline
+                ? "Go online to start receiving ride requests"
+                : connected
+                  ? "Finding ride requests near you…"
+                  : "Reaching the ride network, hang on"}
+            </p>
+          </div>
+        </div>
+
+        {!isOnline && (
+          <SlideToConfirm
+            label="Drag to go Online"
+            busyLabel="Going online…"
+            tone="green"
+            busy={goOnline.isPending}
+            onConfirm={handleOnline}
+          />
         )}
 
-        {availError && (
+        {availError && !isOnline && (
           <p className="mt-2 text-center text-xs font-semibold text-[#E53935]">
             {availError}
           </p>
@@ -732,34 +813,30 @@ export default function DriverHomePage() {
         <button
           type="button"
           onClick={() => navigate("/driver/earnings")}
-          className="flex items-center justify-between w-full px-4 py-3 mt-3 text-left border border-gray-100 shadow-sm rounded-2xl"
+          className="mt-4 flex w-full items-center justify-between rounded-2xl bg-gradient-to-br from-[#7A4DB5] to-[#4B2A7B] px-4 py-3.5 text-left text-white shadow-md transition active:scale-[0.99]"
         >
           <div>
-            <p className="text-sm text-[#4B5768]">Today's Earnings</p>
-            <p className="mt-1 text-xl font-extrabold text-[#1F2937]">
+            <p className="text-xs font-medium text-white/75">Today's Earnings</p>
+            <p className="mt-0.5 text-2xl font-extrabold tracking-tight">
               {todayEarnings}
             </p>
           </div>
-          <span className="text-gray-300">›</span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
+            <ChevronRight size={18} />
+          </span>
         </button>
 
         {/* Drive score / rating */}
-        <div className="grid grid-cols-2 gap-3 mt-3">
-          <div className="px-4 py-3 border border-gray-100 shadow-sm rounded-2xl">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-[#4B5768]">Drive score</p>
-              <span className="text-gray-300">›</span>
-            </div>
-            <p className="mt-1 text-lg font-extrabold text-[#1F2937]">93%</p>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-[#EEF0F4] bg-[#FAFAFC] px-4 py-3">
+            <p className="text-xs font-medium text-[#6B7689]">Drive score</p>
+            <p className="mt-1 text-xl font-extrabold text-[#1F2937]">93%</p>
           </div>
-          <div className="px-4 py-3 border border-gray-100 shadow-sm rounded-2xl">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-[#4B5768]">Current Rating</p>
-              <span className="text-gray-300">›</span>
-            </div>
-            <p className="mt-1 flex items-center gap-1 text-lg font-extrabold text-[#1F2937]">
+          <div className="rounded-2xl border border-[#EEF0F4] bg-[#FAFAFC] px-4 py-3">
+            <p className="text-xs font-medium text-[#6B7689]">Current Rating</p>
+            <p className="mt-1 flex items-center gap-1 text-xl font-extrabold text-[#1F2937]">
               {ratingText}{" "}
-              <Star size={16} className="fill-[#F4C542] text-[#F4C542]" />
+              <Star size={17} className="fill-[#F4C542] text-[#F4C542]" />
             </p>
           </div>
         </div>
@@ -775,100 +852,41 @@ export default function DriverHomePage() {
         )}
       </CollapsibleSheet>
 
-      {/* ===================== RIDE REQUEST MODAL ===================== */}
-      {offer && (
-        <div className="absolute inset-0 z-30 flex items-end bg-black/40">
-          <div className="w-full rounded-t-[28px] bg-white p-5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
-            <div className="flex items-center justify-between">
-              <p className="text-base font-bold text-[#1F2937]">
-                New ride request
-              </p>
-              <span className="rounded-full bg-[#F3E8FF] px-3 py-1 text-xs font-bold text-[#6E43A3]">
-                {secondsLeft}s
-              </span>
-            </div>
-            <div className="flex items-center gap-3 mt-3">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F3E8FF] text-base font-bold text-[#6E43A3]">
-                {offerPassengerPhoto ? (
-                  <img
-                    src={offerPassengerPhoto}
-                    alt={offerPassengerName ?? "Passenger"}
-                    className="object-cover w-full h-full"
-                  />
-                ) : (
-                  offerPassengerInitials
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-base font-bold text-[#1F2937]">
-                  {offerPassengerName ??
-                    (offerRide ? "Passenger" : "Loading passenger…")}
-                </p>
-                {offerRating !== undefined && (
-                  <p className="flex items-center gap-1 text-sm font-semibold text-[#1F2937]">
-                    <Star size={13} className="fill-[#F4C542] text-[#F4C542]" />{" "}
-                    {offerRating.toFixed(1)}
-                  </p>
-                )}
-              </div>
-            </div>
-            <p className="mt-2 text-2xl font-extrabold text-[#1F2937]">
-              {naira(offerFare)}
-            </p>
-            {offerClosed && (
-              <p className="mt-1 text-xs font-semibold text-[#E53935]">
-                This request is no longer available.
-              </p>
-            )}
-            <div className="mt-2 space-y-1 text-xs text-[#4B5768]">
-              <p>
-                {offer.etaMin} min · {offer.distanceKm} km away
-              </p>
-              {offerPickup && (
-                <p className="flex items-start gap-1">
-                  <MapPin size={14} className="mt-0.5 shrink-0" /> Pickup:{" "}
-                  {offerPickup}
-                </p>
-              )}
-              {offerDropoff && (
-                <p className="flex items-start gap-1">
-                  <MapPin size={14} className="mt-0.5 shrink-0" /> Dropoff:{" "}
-                  {offerDropoff}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              disabled={offerClosed}
-              onClick={() => {
-                const o = {
-                  ...offer,
-                  estimatedFare: offerFare,
-                  pickupAddress: offerPickup,
-                };
-                clearOffer();
-                openRide(o.rideId, o);
-              }}
-              className="mt-4 w-full rounded-2xl bg-[#6E43A3] py-3 text-base font-bold text-white disabled:opacity-50"
+      {/* ===================== RIDE REQUEST CARD ===================== */}
+      <AnimatePresence>
+        {offer && (
+          <motion.div
+            key={offer.rideId}
+            {...backdropMotion}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-30 flex items-end bg-black/30"
+          >
+            <motion.div
+              {...sheetMotion}
+              exit={{ y: 100, opacity: 0 }}
+              className="w-full px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]"
             >
-              View request
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                declineOffer.mutate({
-                  rideId: offer.rideId,
-                  reason: "Declined",
-                });
-                clearOffer();
-              }}
-              className="w-full py-2 mt-2 text-sm font-semibold text-[#E53935]"
-            >
-              Decline
-            </button>
-          </div>
-        </div>
-      )}
+              <RideRequestCard
+                fare={offerFare}
+                passengerName={offerPassengerName}
+                passengerPhoto={offerPassengerPhoto}
+                passengerInitials={offerPassengerInitials}
+                rating={offerRating}
+                pickupLabel={`${plural(offer.etaMin)} (${offer.distanceKm} km) away`}
+                pickupAddress={offerPickup}
+                tripLabel={tripLabel}
+                dropoffAddress={offerDropoff}
+                secondsLeft={secondsLeft}
+                unavailable={offerClosed}
+                accepting={acceptOffer.isPending || goEnRoute.isPending}
+                error={offerError}
+                onAccept={acceptCurrentOffer}
+                onDecline={declineCurrentOffer}
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <DriverBottomNav
         active="home"
