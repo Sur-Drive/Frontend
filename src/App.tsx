@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 
 import {
-    BrowserRouter,
-    Routes,
-    Route,
-    useLocation,
-    Navigate,
+  BrowserRouter,
+  Routes,
+  Route,
+  useLocation,
+  Navigate,
 } from "react-router-dom";
 
 import { Toaster } from "sonner";
@@ -31,9 +31,7 @@ import RegisterPage from "./Rider/pages/RegisterPage";
 import OtpPage from "./Rider/pages/OtpPage";
 
 import PersonalInformationPage from "./Rider/pages/PersonalInformationPage";
-
 import VehicleInformationPage from "./Rider/pages/VehicleInformationPage";
-
 import DriversLicensePage from "./Rider/pages/DriversLicensePage";
 
 import VehicleInspectionPage from "./Rider/pages/VehicleInspectionPage";
@@ -283,1048 +281,822 @@ import RidePaymentCallback from "./pages/Passenger/Ride/RidePaymentCallback";
 import PassengerCallLayout from "./components/passenger/PassengerCallLayout";
 
 const queryClient = new QueryClient({
-    defaultOptions: {
-        queries: {
-            retry: 1,
+  defaultOptions: {
+    queries: {
+      retry: 1,
 
-            staleTime: 1000 * 60 * 5,
+      staleTime: 1000 * 60 * 5,
 
-            refetchOnWindowFocus: false,
-        },
-
-        mutations: {
-            retry: 0,
-        },
+      refetchOnWindowFocus: false,
     },
+
+    mutations: {
+      retry: 0,
+    },
+  },
 });
 
 // Pages that should NOT show the BottomNav
 
 const NO_NAV_PAGES = [
-    "/",
-
-    "/welcome",
-
-    "/signin",
-
-    "/register",
-
-    "/register/otp",
-
-    "/register/personal-information",
-
-    "/register/vehicle-information",
-
-    "/register/license",
-
-    "/register/vehicle-inspection",
-
-    "/register/face-verification",
-
-    "/register/password",
-
-    "/register/review",
-
-    "/forgot-password",
-
-    "/forgot-password/otp",
-
-    "/forgot-password/reset",
-
-    "/driver/home",
-
-    "/driver/ride",
-
-    "/driver/rides",
-
-    "/driver/earnings",
-
-    "/driver/account",
-
-    "/driver/rate-passenger",
-
-    "/access-list",
-
-    "/admin/login",
-
-    "/admin/dashboard",
-
-    "/fleet",
-
-    "/fleet/kyc",
-
-    "/fleet/dashboard",
-
-    "/fleet/sub-fleets",
-
-    "/fleet/managers",
-
-    "/fleet/drivers",
-
-    "/fleet/vehicles",
-
-    "/fleet/billing",
-
-    "/payment/success",
-
-    "/payment/cancel",
-
-    "/payment/*",
-
-    "/fleet/payment/callback",
-
-    "/fleet/payment/success",
-
-    "/fleet/payment/cancel",
-
-    "/fleet/payment/pending",
-
-    "/fleet/subscription/renew",
-
-    "/fleet/kyc-pending",
-
-    "/fleet/forgot-password",
-
-    "/fleet/accept-invite",
-
-    "/manager",
-
-    "/manager/dashboard",
-
-    "/manager/drivers",
-
-    "/manager/forgot-password",
-
-    "/manager/vehicles",
-
-    "/manager/trips",
-
-    "/fleet/trips",
-
-    "/fleet/report",
-
-    "/manager/report",
-
-    "/fleet/settings",
-
-    "/manager/settings",
-
-    "/fleet/live-tracking",
-
-    "/driver/accept-invite",
-
-    "/manager/live-tracking",
-
-    "/privacy",
-
-    "/delete-account",
-
-    "/drivers",
-
-    "/early-access-list",
+  "/",
+  "/welcome",
+  "/signin",
+  "/register",
+  "/register/otp",
+  "/register/personal-information",
+  "/register/vehicle-information",
+  "/register/license",
+  "/register/vehicle-inspection",
+  "/register/face-verification",
+  "/register/password",
+  "/register/review",
+  "/forgot-password",
+  "/forgot-password/otp",
+  "/forgot-password/reset",
+  "/driver/home",
+  "/driver/ride",
+  "/driver/rides",
+  "/driver/earnings",
+  "/driver/account",
+  "/driver/rate-passenger",
+  "/access-list",
+  "/admin/login",
+  "/admin/dashboard",
+  "/fleet",
+  "/fleet/kyc",
+  "/fleet/dashboard",
+  "/fleet/sub-fleets",
+  "/fleet/managers",
+  "/fleet/drivers",
+  "/fleet/vehicles",
+  "/fleet/billing",
+  "/payment/success",
+  "/payment/cancel",
+  "/payment/*",
+  "/fleet/payment/pending",
+  "/fleet/subscription/renew",
+  "/fleet/kyc-pending",
+  "/fleet/forgot-password",
+  "/fleet/accept-invite",
+  "/manager",
+  "/manager/dashboard",
+  "/manager/drivers",
+  "/manager/forgot-password",
+  "/manager/vehicles",
 ];
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-    const token = localStorage.getItem("token");
+  const token = localStorage.getItem("token");
 
-    if (!token) {
-        return <Navigate to="/fleet" />;
-    }
+  if (!token) {
+    return <Navigate to="/fleet" />;
+  }
 
-    return <>{children}</>;
+  return <>{children}</>;
 };
 
 // In the installed PWA, "/" should open the app flow, not the marketing site.
 
 function RootEntry() {
-    const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        (navigator as any).standalone === true;
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as any).standalone === true;
 
-    if (!isStandalone) return <LandingPage />;
+  if (!isStandalone) return <LandingPage />;
 
-    return (
-        <Navigate
-            to={localStorage.getItem("token") ? "/home" : "/welcome"}
-            replace
-        />
-    );
+  return (
+    <Navigate
+      to={localStorage.getItem("token") ? "/home" : "/welcome"}
+      replace
+    />
+  );
 }
 
 function AppRoutes() {
-    const location = useLocation();
+  const location = useLocation();
 
-    const pathname = location.pathname;
+  const pathname = location.pathname;
 
-    // Check if current page is an app route (should show splash and nav)
+  // Check if current page is an app route (should show splash and nav)
 
-    const isAppRoute =
-        pathname === "/welcome" ||
-        pathname === "/home" ||
-        pathname === "/feed" ||
-        pathname === "/report" ||
-        pathname === "/profile" ||
-        pathname === "/plan-route";
+  const isAppRoute =
+    pathname === "/welcome" ||
+    pathname === "/home" ||
+    pathname === "/feed" ||
+    pathname === "/report" ||
+    pathname === "/profile" ||
+    pathname === "/plan-route";
 
-    // Check if current page should show BottomNav
+  // Check if current page should show BottomNav
 
-    const isPassengerRoute = pathname.startsWith("/passenger");
+  const isPassengerRoute = pathname.startsWith("/passenger");
 
-    const showNav =
-        !isPassengerRoute &&
-        !pathname.startsWith("/trip/") &&
-        !NO_NAV_PAGES.includes(pathname);
+  const showNav =
+    !isPassengerRoute &&
+    !pathname.startsWith("/trip/") &&
+    !NO_NAV_PAGES.includes(pathname);
 
-    // /welcome should always replay the splash; other app routes only once per session
+  // /welcome should always replay the splash; other app routes only once per session
 
-    const ALWAYS_SPLASH_ROUTES = ["/welcome"];
+  const ALWAYS_SPLASH_ROUTES = ["/welcome"];
 
-    const alwaysSplash = ALWAYS_SPLASH_ROUTES.includes(pathname);
+  const alwaysSplash = ALWAYS_SPLASH_ROUTES.includes(pathname);
 
-    const [showSplash, setShowSplash] = useState(
-        isAppRoute && (alwaysSplash || !sessionStorage.getItem("splashShown")),
-    );
+  const [showSplash, setShowSplash] = useState(
+    isAppRoute && (alwaysSplash || !sessionStorage.getItem("splashShown")),
+  );
 
-    const [fadeOut, setFadeOut] = useState(false);
+  const [fadeOut, setFadeOut] = useState(false);
 
-    useEffect(() => {
-        if (
-            !isAppRoute ||
-            (!alwaysSplash && sessionStorage.getItem("splashShown"))
-        ) {
-            setShowSplash(false);
+  useEffect(() => {
+    if (
+      !isAppRoute ||
+      (!alwaysSplash && sessionStorage.getItem("splashShown"))
+    ) {
+      setShowSplash(false);
 
-            return;
-        }
+      return;
+    }
 
-        setShowSplash(true);
+    setShowSplash(true);
 
-        setFadeOut(false);
+    setFadeOut(false);
 
-        const fadeTimer = setTimeout(() => setFadeOut(true), 1600);
+    const fadeTimer = setTimeout(() => setFadeOut(true), 1600);
 
-        const removeTimer = setTimeout(() => {
-            setShowSplash(false);
+    const removeTimer = setTimeout(() => {
+      setShowSplash(false);
 
-            sessionStorage.setItem("splashShown", "1");
-        }, 2100);
+      sessionStorage.setItem("splashShown", "1");
+    }, 2100);
 
-        return () => {
-            clearTimeout(fadeTimer);
+    return () => {
+      clearTimeout(fadeTimer);
 
-            clearTimeout(removeTimer);
-        };
-    }, [isAppRoute, pathname, alwaysSplash]);
+      clearTimeout(removeTimer);
+    };
+  }, [isAppRoute, pathname, alwaysSplash]);
 
-    return (
-        <>
-            <Toaster
-                position="top-center"
-                richColors
-                closeButton
-                duration={3500}
-                toastOptions={{
-                    style: {
-                        borderRadius: "14px",
+  return (
+    <>
+      <Toaster
+        position="top-center"
+        richColors
+        closeButton
+        duration={3500}
+        toastOptions={{
+          style: {
+            borderRadius: "14px",
+            fontSize: "14px",
+          },
+        }}
+      />
+      <div className={`min-h-screen bg-gray-50 ${showNav ? "" : ""}`}>
+        <Routes>
+          <Route path="/" element={<RootEntry />} />
+          <Route
+            path="/welcome"
+            element={
+              <RiderFrame>
+                <WelcomePage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/signin"
+            element={
+              <RiderFrame>
+                <SignInPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <RiderFrame>
+                <ForgotPasswordPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/forgot-password/otp"
+            element={
+              <RiderFrame>
+                <ResetOtpPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/forgot-password/reset"
+            element={
+              <RiderFrame>
+                <ResetPasswordPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <RiderFrame>
+                <RegisterPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/otp"
+            element={
+              <RiderFrame>
+                <OtpPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/personal-information"
+            element={
+              <RiderFrame>
+                <PersonalInformationPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/vehicle-information"
+            element={
+              <RiderFrame>
+                <VehicleInformationPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/license"
+            element={
+              <RiderFrame>
+                <DriversLicensePage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/vehicle-inspection"
+            element={
+              <RiderFrame>
+                <VehicleInspectionPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/face-verification"
+            element={
+              <RiderFrame>
+                <FaceVerificationPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/password"
+            element={
+              <RiderFrame>
+                <CreatePasswordPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/register/review"
+            element={
+              <RiderFrame>
+                <ApplicationUnderReviewPage />
+              </RiderFrame>
+            }
+          />
+          {/* Public share link, no login: GET /rides/trip/:token */}
+          <Route
+            path="/trip/:token"
+            element={
+              <RiderFrame>
+                <SharedTripPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/home"
+            element={
+              <RiderFrame>
+                <DriverHomePage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/ride"
+            element={
+              <RiderFrame>
+                <DriverRideFlowPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/rides"
+            element={
+              <RiderFrame>
+                <RideHistoryPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/earnings"
+            element={
+              <RiderFrame>
+                <EarningsPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/account"
+            element={
+              <RiderFrame>
+                <AccountPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/rate-passenger"
+            element={
+              <RiderFrame>
+                <RatePassengerPage />
+              </RiderFrame>
+            }
+          />
+          <Route path="/access-list" element={<WaitlistPage />} />
+          <Route path="/home" element={<HomePage />} />
+          <Route path="/feed" element={<FeedPage />} />
+          <Route path="/report" element={<ReportPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/delete-account" element={<DeleteAccount />} />
+          <Route
+            path="/test"
+            element={
+              <div style={{ padding: "20px", fontSize: "20px" }}>
+                Test route is working!
+              </div>
+            }
+          />
+          <Route path="/payment/success" element={<PaymentCallback />} />
+          <Route path="/payment/cancel" element={<PaymentCallback />} />
+          <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
-                        fontSize: "14px",
-                    },
-                }}
+          <Route path="/payment/success" element={<PaymentCallback />} />
+
+          <Route path="/payment/cancel" element={<PaymentCallback />} />
+
+          <Route path="/payment/*" element={<PaymentCallback />} />
+
+          <Route path="/auth/google/callback" element={<GoogleCallback />} />
+
+          <Route path="/plan-route" element={<PlanRoutePage />} />
+
+          {/* ADMIN */}
+
+          <Route path="/admin/login" element={<AdminLogin />} />
+
+          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+
+          {/* FLEET OWNER — PUBLIC */}
+
+          <Route path="/fleet" element={<FleetRegistration />} />
+
+          <Route path="/fleet/forgot-password" element={<ForgotPassword />} />
+
+          <Route
+            path="/fleet/kyc"
+            element={
+              <ProtectedRoute>
+                <KYC />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="/fleet/kyc-pending" element={<KYCPending />} />
+
+          <Route
+            path="/fleet/subscription/renew"
+            element={<SubscriptionRenew />}
+          />
+
+          <Route path="/fleet/payment/pending" element={<PaymentPending />} />
+
+          <Route path="/fleet/payment/callback" element={<PaymentCallback />} />
+
+          <Route path="/fleet/payment/success" element={<PaymentCallback />} />
+
+          <Route path="/fleet/payment/cancel" element={<PaymentCallback />} />
+
+          <Route
+            path="/fleet/accept-invite"
+            element={<ManagerAcceptInvite />}
+          />
+
+          <Route
+            path="/driver/accept-invite"
+            element={<DriverAcceptInvite />}
+          />
+
+          {/* FLEET OWNER — PROTECTED (with DashSidebar) */}
+
+          <Route element={<PrivateRoute />}>
+            <Route
+              path="/fleet/dashboard"
+              element={
+                <DashSidebar>
+                  <FleetDashboard />
+                </DashSidebar>
+              }
             />
 
-            <div className={`min-h-screen bg-gray-50 ${showNav ? "" : ""}`}>
-                <Routes>
-                    <Route path="/" element={<RootEntry />} />
-
-                    {/* RIDER / DRIVER AUTH + FLOW (wrapped in RiderFrame) */}
-
-                    <Route
-                        path="/welcome"
-                        element={
-                            <RiderFrame>
-                                <WelcomePage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/signin"
-                        element={
-                            <RiderFrame>
-                                <SignInPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/forgot-password"
-                        element={
-                            <RiderFrame>
-                                <ForgotPasswordPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/forgot-password/otp"
-                        element={
-                            <RiderFrame>
-                                <ResetOtpPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/forgot-password/reset"
-                        element={
-                            <RiderFrame>
-                                <ResetPasswordPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register"
-                        element={
-                            <RiderFrame>
-                                <RegisterPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/otp"
-                        element={
-                            <RiderFrame>
-                                <OtpPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/personal-information"
-                        element={
-                            <RiderFrame>
-                                <PersonalInformationPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/vehicle-information"
-                        element={
-                            <RiderFrame>
-                                <VehicleInformationPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/license"
-                        element={
-                            <RiderFrame>
-                                <DriversLicensePage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/vehicle-inspection"
-                        element={
-                            <RiderFrame>
-                                <VehicleInspectionPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/face-verification"
-                        element={
-                            <RiderFrame>
-                                <FaceVerificationPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/password"
-                        element={
-                            <RiderFrame>
-                                <CreatePasswordPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/register/review"
-                        element={
-                            <RiderFrame>
-                                <ApplicationUnderReviewPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    {/* Public share link, no login: GET /rides/trip/:token */}
-
-                    <Route
-                        path="/trip/:token"
-                        element={
-                            <RiderFrame>
-                                <SharedTripPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/driver/home"
-                        element={
-                            <RiderFrame>
-                                <DriverHomePage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/driver/ride"
-                        element={
-                            <RiderFrame>
-                                <DriverRideFlowPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/driver/rides"
-                        element={
-                            <RiderFrame>
-                                <RideHistoryPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/driver/earnings"
-                        element={
-                            <RiderFrame>
-                                <EarningsPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/driver/account"
-                        element={
-                            <RiderFrame>
-                                <AccountPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    <Route
-                        path="/driver/rate-passenger"
-                        element={
-                            <RiderFrame>
-                                <RatePassengerPage />
-                            </RiderFrame>
-                        }
-                    />
-
-                    {/* MISC PUBLIC */}
-
-                    <Route path="/access-list" element={<WaitlistPage />} />
-
-                    <Route path="/drivers" element={<EarlyAccessForm />} />
-
-                    <Route
-                        path="/early-access-list"
-                        element={<EarlyAccessAdmin />}
-                    />
-
-                    <Route path="/home" element={<HomePage />} />
-
-                    <Route path="/feed" element={<FeedPage />} />
-
-                    <Route path="/report" element={<ReportPage />} />
-
-                    <Route path="/profile" element={<ProfilePage />} />
-
-                    <Route path="/privacy" element={<PrivacyPage />} />
-
-                    <Route path="/delete-account" element={<DeleteAccount />} />
-
-                    <Route
-                        path="/test"
-                        element={
-                            <div style={{ padding: "20px", fontSize: "20px" }}>
-                                Test route is working!
-                            </div>
-                        }
-                    />
-
-                    <Route
-                        path="/payment/success"
-                        element={<PaymentCallback />}
-                    />
-
-                    <Route
-                        path="/payment/cancel"
-                        element={<PaymentCallback />}
-                    />
-
-                    <Route path="/payment/*" element={<PaymentCallback />} />
-
-                    <Route
-                        path="/auth/google/callback"
-                        element={<GoogleCallback />}
-                    />
-
-                    <Route path="/plan-route" element={<PlanRoutePage />} />
-
-                    {/* ADMIN */}
-
-                    <Route path="/admin/login" element={<AdminLogin />} />
-
-                    <Route
-                        path="/admin/dashboard"
-                        element={<AdminDashboard />}
-                    />
-
-                    {/* FLEET OWNER — PUBLIC */}
-
-                    <Route path="/fleet" element={<FleetRegistration />} />
-
-                    <Route
-                        path="/fleet/forgot-password"
-                        element={<ForgotPassword />}
-                    />
-
-                    <Route
-                        path="/fleet/kyc"
-                        element={
-                            <ProtectedRoute>
-                                <KYC />
-                            </ProtectedRoute>
-                        }
-                    />
-
-                    <Route path="/fleet/kyc-pending" element={<KYCPending />} />
-
-                    <Route
-                        path="/fleet/subscription/renew"
-                        element={<SubscriptionRenew />}
-                    />
-
-                    <Route
-                        path="/fleet/payment/pending"
-                        element={<PaymentPending />}
-                    />
-
-                    <Route
-                        path="/fleet/payment/callback"
-                        element={<PaymentCallback />}
-                    />
-
-                    <Route
-                        path="/fleet/payment/success"
-                        element={<PaymentCallback />}
-                    />
-
-                    <Route
-                        path="/fleet/payment/cancel"
-                        element={<PaymentCallback />}
-                    />
-
-                    <Route
-                        path="/fleet/accept-invite"
-                        element={<ManagerAcceptInvite />}
-                    />
-
-                    <Route
-                        path="/driver/accept-invite"
-                        element={<DriverAcceptInvite />}
-                    />
-
-                    {/* FLEET OWNER — PROTECTED (with DashSidebar) */}
-
-                    <Route element={<PrivateRoute />}>
-                        <Route
-                            path="/fleet/dashboard"
-                            element={
-                                <DashSidebar>
-                                    <FleetDashboard />
-                                </DashSidebar>
-                            }
-                        />
-
-                        <Route
-                            path="/fleet/sub-fleets"
-                            element={
-                                <DashSidebar>
-                                    <SubFleetManagement />
-                                </DashSidebar>
-                            }
-                        />
-
-                        <Route
-                            path="/fleet/managers"
-                            element={
-                                <DashSidebar>
-                                    <FleetManagers />
-                                </DashSidebar>
-                            }
-                        />
-
-                        <Route
-                            path="/fleet/drivers"
-                            element={
-                                <DashSidebar>
-                                    <FleetDrivers />
-                                </DashSidebar>
-                            }
-                        />
-
-                        <Route
-                            path="/fleet/vehicles"
-                            element={
-                                <DashSidebar>
-                                    <FleetVehicles />
-                                </DashSidebar>
-                            }
-                        />
-
-                        <Route
-                            path="/fleet/billing"
-                            element={
-                                <DashSidebar>
-                                    <FleetBilling />
-                                </DashSidebar>
-                            }
-                        />
-
-                        <Route path="/fleet/trips" element={<FleetTrips />} />
-
-                        <Route
-                            path="/fleet/report"
-                            element={
-                                <PlanGuard
-                                    requiredPlans={["pro", "enterprise"]}
-                                >
-                                    <FleetReports />
-                                </PlanGuard>
-                            }
-                        />
-
-                        <Route
-                            path="/fleet/live-tracking"
-                            element={
-                                <PlanGuard
-                                    requiredPlans={["pro", "enterprise"]}
-                                >
-                                    <LiveTracking />
-                                </PlanGuard>
-                            }
-                        />
-
-                        <Route
-                            path="/fleet/settings"
-                            element={<FleetSettings />}
-                        />
-                    </Route>
-
-                    {/* FLEET MANAGER */}
-
-                    <Route path="/manager" element={<ManagerSignIn />} />
-
-                    <Route
-                        path="/manager/forgot-password"
-                        element={<ManagerForgotPassword />}
-                    />
-
-                    <Route
-                        path="/manager/dashboard"
-                        element={<ManagerDashboard />}
-                    />
-
-                    <Route
-                        path="/manager/drivers"
-                        element={
-                            <ManagerSidebar>
-                                <ManagerDriver />
-                            </ManagerSidebar>
-                        }
-                    />
-
-                    <Route
-                        path="/manager/vehicles"
-                        element={
-                            <ManagerSidebar>
-                                <ManagerVehicles />
-                            </ManagerSidebar>
-                        }
-                    />
-
-                    <Route path="/manager/trips" element={<ManagerTrips />} />
-
-                    <Route
-                        path="/manager/report"
-                        element={
-                            <PlanGuard requiredPlans={["pro", "enterprise"]}>
-                                <ManagerReports />
-                            </PlanGuard>
-                        }
-                    />
-
-                    <Route
-                        path="/manager/live-tracking"
-                        element={
-                            <PlanGuard requiredPlans={["pro", "enterprise"]}>
-                                <ManagerLiveTracking />
-                            </PlanGuard>
-                        }
-                    />
-
-                    <Route
-                        path="/manager/settings"
-                        element={<ManagerSettings />}
-                    />
-
-                    {/* PASSENGER PUBLIC ONBOARDING */}
-                    <Route
-                        path="/passenger"
-                        element={<Navigate to="/passenger/launch" replace />}
-                    />
-                    <Route
-                        path="/passenger/launch"
-                        element={<PassengerLaunch />}
-                    />
-                    <Route
-                        path="/passenger/signup"
-                        element={<PassengerSignup />}
-                    />
-                    <Route path="/passenger/otp" element={<PassengerOtp />} />
-                    <Route
-                        path="/passenger/complete-profile"
-                        element={<CompletePassengerProfile />}
-                    />
-                    <Route
-                        path="/passenger/location"
-                        element={<PassengerLocation />}
-                    />
-                    <Route
-                        path="/passenger/biometric"
-                        element={<PassengerBiometric />}
-                    />
-
-                    {/* PASSENGER AUTHENTICATED ROUTES */}
-                    <Route element={<PassengerProtectedRoute />}>
-                        <Route element={<PassengerCallLayout />}>
-                            <Route
-                                path="/passenger/home"
-                                element={<PassengerHome />}
-                            />
-                            <Route
-                                path="/passenger/book-ride"
-                                element={<BookRide />}
-                            />
-                        </Route>
-                        <Route
-                            path="/passenger/ride/select"
-                            element={<SelectRide />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/confirm"
-                            element={<ConfirmPickup />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/searching"
-                            element={<SearchingDriver />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/driver-assigned"
-                            element={<DriverAssigned />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/driver-en-route"
-                            element={<DriverEnRoute />}
-                        />
-
-                        {/* DriverArriving is not imported in this source version; its route is omitted. */}
-
-                        <Route
-                            path="/passenger/ride/driver-arrived"
-                            element={<DriverArrived />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/in-trip"
-                            element={<InTrip />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/trip"
-                            element={
-                                <Navigate
-                                    to="/passenger/ride/in-trip"
-                                    replace
-                                />
-                            }
-                        />
-
-                        <Route
-                            path="/passenger/ride/verify"
-                            element={<VerifyRide />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/complete"
-                            element={<TripComplete />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/arrived"
-                            element={<TripComplete />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/payment"
-                            element={<RidePayment />}
-                        />
-                        <Route
-                            path="/passenger/ride/payment/callback"
-                            element={<RidePaymentCallback />}
-                        />
-                        <Route
-                            path="/passenger/ride/receipt"
-                            element={<TripReceipt />}
-                        />
-                        <Route
-                            path="/passenger/activity/:rideId/receipt"
-                            element={<TripReceipt />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/safety"
-                            element={<RideSafety />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/rate"
-                            element={<RateDriver />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/chat"
-                            element={<RideChat />}
-                        />
-
-                        <Route
-                            path="/passenger/ride/emergency"
-                            element={<EmergencyAlert />}
-                        />
-
-                        <Route
-                            path="/passenger/activity"
-                            element={<PassengerActivity />}
-                        />
-
-                        <Route
-                            path="/passenger/activity/:rideId"
-                            element={<RideDetails />}
-                        />
-
-                        <Route
-                            path="/passenger/alerts"
-                            element={<PassengerAlerts />}
-                        />
-
-                        <Route
-                            path="/passenger/account"
-                            element={<PassengerAccount />}
-                        />
-
-                        <Route
-                            path="/passenger/account/profile"
-                            element={<PassengerProfile />}
-                        />
-
-                        <Route
-                            path="/passenger/account/profile/change-email"
-                            element={<ChangeEmail />}
-                        />
-
-                        <Route
-                            path="/passenger/account/profile/change-phone"
-                            element={<ChangePhone />}
-                        />
-
-                        <Route
-                            path="/passenger/account/profile/verify"
-                            element={<ProfileOtpVerification />}
-                        />
-
-                        <Route
-                            path="/passenger/account/legal"
-                            element={<Legal />}
-                        />
-
-                        <Route
-                            path="/passenger/account/legal/privacy"
-                            element={<PrivacyPolicy />}
-                        />
-
-                        <Route
-                            path="/passenger/account/legal/terms"
-                            element={<TermsConditions />}
-                        />
-
-                        <Route
-                            path="/passenger/account/payment-methods"
-                            element={<PaymentMethods />}
-                        />
-
-                        <Route
-                            path="/passenger/account/payment-methods/add-card"
-                            element={<AddCard />}
-                        />
-
-                        <Route
-                            path="/passenger/account/promos"
-                            element={<PromosRewards />}
-                        />
-
-                        <Route
-                            path="/passenger/account/safety"
-                            element={<PassengerSafety />}
-                        />
-
-                        <Route
-                            path="/passenger/account/safety/pickup-code"
-                            element={<PickupCode />}
-                        />
-
-                        <Route
-                            path="/passenger/account/safety/emergency-contacts"
-                            element={<EmergencyContacts />}
-                        />
-
-                        <Route
-                            path="/passenger/account/safety/emergency-contacts/add"
-                            element={<AddEmergencyContact />}
-                        />
-
-                        <Route
-                            path="/passenger/account/saved-places"
-                            element={<SavedPlaces />}
-                        />
-
-                        <Route
-                            path="/passenger/account/saved-places/location/:mode"
-                            element={<SavedPlaceLocation />}
-                        />
-
-                        <Route
-                            path="/passenger/account/saved-places/location/edit/:id"
-                            element={<SavedPlaceLocation />}
-                        />
-
-                        <Route
-                            path="/passenger/account/saved-places/map"
-                            element={<SavedPlaceMap />}
-                        />
-
-                        <Route
-                            path="/passenger/account/saved-places/name"
-                            element={<NameSavedPlace />}
-                        />
-
-                        <Route
-                            path="/passenger/account/rate-us"
-                            element={<PassengerRateUs />}
-                        />
-
-                        <Route
-                            path="/passenger/account/support"
-                            element={<PassengerSupport />}
-                        />
-
-                        <Route
-                            path="/passenger/account/support/articles"
-                            element={<SupportArticles />}
-                        />
-
-                        <Route
-                            path="/passenger/account/support/live-chat"
-                            element={<LiveSupportChat />}
-                        />
-
-                        <Route
-                            path="/passenger/account/support/live-chat/:conversationId"
-                            element={<LiveChatConversation />}
-                        />
-
-                        <Route
-                            path="/passenger/account/support/tickets"
-                            element={<Tickets />}
-                        />
-
-                        <Route
-                            path="/passenger/account/support/tickets/new"
-                            element={<RaiseTicket />}
-                        />
-
-                        <Route
-                            path="/passenger/account/support/tickets/:ticketId"
-                            element={<TicketConversation />}
-                        />
-                    </Route>
-                </Routes>
-            </div>
-
-            {/* BottomNav only shows on app pages, and never underneath the splash overlay */}
-
-            {showNav && !showSplash && <BottomNav />}
-
-            {/* Splash screen overlay - only on app routes */}
-
-            {showSplash && (
-                <div
-                    className={`fixed inset-0 z-50 transition-opacity duration-500 ease-out ${
-                        fadeOut
-                            ? "opacity-0 pointer-events-none"
-                            : "opacity-100"
-                    }`}
-                >
-                    <SplashScreen />
-                </div>
-            )}
-        </>
-    );
+            <Route
+              path="/fleet/sub-fleets"
+              element={
+                <DashSidebar>
+                  <SubFleetManagement />
+                </DashSidebar>
+              }
+            />
+
+            <Route
+              path="/fleet/managers"
+              element={
+                <DashSidebar>
+                  <FleetManagers />
+                </DashSidebar>
+              }
+            />
+
+            <Route
+              path="/fleet/drivers"
+              element={
+                <DashSidebar>
+                  <FleetDrivers />
+                </DashSidebar>
+              }
+            />
+
+            <Route
+              path="/fleet/vehicles"
+              element={
+                <DashSidebar>
+                  <FleetVehicles />
+                </DashSidebar>
+              }
+            />
+
+            <Route
+              path="/fleet/billing"
+              element={
+                <DashSidebar>
+                  <FleetBilling />
+                </DashSidebar>
+              }
+            />
+
+            <Route path="/fleet/trips" element={<FleetTrips />} />
+
+            <Route
+              path="/fleet/report"
+              element={
+                <PlanGuard requiredPlans={["pro", "enterprise"]}>
+                  <FleetReports />
+                </PlanGuard>
+              }
+            />
+
+            <Route
+              path="/fleet/live-tracking"
+              element={
+                <PlanGuard requiredPlans={["pro", "enterprise"]}>
+                  <LiveTracking />
+                </PlanGuard>
+              }
+            />
+
+            <Route path="/fleet/settings" element={<FleetSettings />} />
+          </Route>
+
+          {/* FLEET MANAGER */}
+
+          <Route path="/manager" element={<ManagerSignIn />} />
+
+          <Route
+            path="/manager/forgot-password"
+            element={<ManagerForgotPassword />}
+          />
+
+          <Route path="/manager/dashboard" element={<ManagerDashboard />} />
+
+          <Route
+            path="/manager/drivers"
+            element={
+              <ManagerSidebar>
+                <ManagerDriver />
+              </ManagerSidebar>
+            }
+          />
+
+          <Route
+            path="/manager/vehicles"
+            element={
+              <ManagerSidebar>
+                <ManagerVehicles />
+              </ManagerSidebar>
+            }
+          />
+
+          <Route path="/manager/trips" element={<ManagerTrips />} />
+
+          <Route
+            path="/manager/report"
+            element={
+              <PlanGuard requiredPlans={["pro", "enterprise"]}>
+                <ManagerReports />
+              </PlanGuard>
+            }
+          />
+
+          <Route
+            path="/manager/live-tracking"
+            element={
+              <PlanGuard requiredPlans={["pro", "enterprise"]}>
+                <ManagerLiveTracking />
+              </PlanGuard>
+            }
+          />
+
+          <Route path="/manager/settings" element={<ManagerSettings />} />
+
+          {/* PASSENGER PUBLIC ONBOARDING */}
+          <Route
+            path="/passenger"
+            element={<Navigate to="/passenger/launch" replace />}
+          />
+          <Route path="/passenger/launch" element={<PassengerLaunch />} />
+          <Route path="/passenger/signup" element={<PassengerSignup />} />
+          <Route path="/passenger/otp" element={<PassengerOtp />} />
+          <Route
+            path="/passenger/complete-profile"
+            element={<CompletePassengerProfile />}
+          />
+          <Route path="/passenger/location" element={<PassengerLocation />} />
+          <Route path="/passenger/biometric" element={<PassengerBiometric />} />
+
+          {/* PASSENGER AUTHENTICATED ROUTES */}
+          <Route element={<PassengerProtectedRoute />}>
+            <Route element={<PassengerCallLayout />}>
+              <Route path="/passenger/home" element={<PassengerHome />} />
+              <Route path="/passenger/book-ride" element={<BookRide />} />
+            </Route>
+            <Route path="/passenger/ride/select" element={<SelectRide />} />
+
+            <Route path="/passenger/ride/confirm" element={<ConfirmPickup />} />
+
+            <Route
+              path="/passenger/ride/searching"
+              element={<SearchingDriver />}
+            />
+
+            <Route
+              path="/passenger/ride/driver-assigned"
+              element={<DriverAssigned />}
+            />
+
+            <Route
+              path="/passenger/ride/driver-en-route"
+              element={<DriverEnRoute />}
+            />
+
+            {/* DriverArriving is not imported in this source version; its route is omitted. */}
+
+            <Route
+              path="/passenger/ride/driver-arrived"
+              element={<DriverArrived />}
+            />
+
+            <Route path="/passenger/ride/in-trip" element={<InTrip />} />
+
+            <Route
+              path="/passenger/ride/trip"
+              element={<Navigate to="/passenger/ride/in-trip" replace />}
+            />
+
+            <Route path="/passenger/ride/verify" element={<VerifyRide />} />
+
+            <Route path="/passenger/ride/complete" element={<TripComplete />} />
+
+            <Route path="/passenger/ride/arrived" element={<TripComplete />} />
+
+            <Route path="/passenger/ride/payment" element={<RidePayment />} />
+            <Route
+              path="/passenger/ride/payment/callback"
+              element={<RidePaymentCallback />}
+            />
+            <Route path="/passenger/ride/receipt" element={<TripReceipt />} />
+            <Route
+              path="/passenger/activity/:rideId/receipt"
+              element={<TripReceipt />}
+            />
+
+            <Route path="/passenger/ride/safety" element={<RideSafety />} />
+
+            <Route path="/passenger/ride/rate" element={<RateDriver />} />
+
+            <Route path="/passenger/ride/chat" element={<RideChat />} />
+
+            <Route
+              path="/passenger/ride/emergency"
+              element={<EmergencyAlert />}
+            />
+
+            <Route path="/passenger/activity" element={<PassengerActivity />} />
+
+            <Route
+              path="/passenger/activity/:rideId"
+              element={<RideDetails />}
+            />
+
+            <Route path="/passenger/alerts" element={<PassengerAlerts />} />
+
+            <Route path="/passenger/account" element={<PassengerAccount />} />
+
+            <Route
+              path="/passenger/account/profile"
+              element={<PassengerProfile />}
+            />
+
+            <Route
+              path="/passenger/account/profile/change-email"
+              element={<ChangeEmail />}
+            />
+
+            <Route
+              path="/passenger/account/profile/change-phone"
+              element={<ChangePhone />}
+            />
+
+            <Route
+              path="/passenger/account/profile/verify"
+              element={<ProfileOtpVerification />}
+            />
+
+            <Route path="/passenger/account/legal" element={<Legal />} />
+
+            <Route
+              path="/passenger/account/legal/privacy"
+              element={<PrivacyPolicy />}
+            />
+
+            <Route
+              path="/passenger/account/legal/terms"
+              element={<TermsConditions />}
+            />
+
+            <Route
+              path="/passenger/account/payment-methods"
+              element={<PaymentMethods />}
+            />
+
+            <Route
+              path="/passenger/account/payment-methods/add-card"
+              element={<AddCard />}
+            />
+
+            <Route
+              path="/passenger/account/promos"
+              element={<PromosRewards />}
+            />
+
+            <Route
+              path="/passenger/account/safety"
+              element={<PassengerSafety />}
+            />
+
+            <Route
+              path="/passenger/account/safety/pickup-code"
+              element={<PickupCode />}
+            />
+
+            <Route
+              path="/passenger/account/safety/emergency-contacts"
+              element={<EmergencyContacts />}
+            />
+
+            <Route
+              path="/passenger/account/safety/emergency-contacts/add"
+              element={<AddEmergencyContact />}
+            />
+
+            <Route
+              path="/passenger/account/saved-places"
+              element={<SavedPlaces />}
+            />
+
+            <Route
+              path="/passenger/account/saved-places/location/:mode"
+              element={<SavedPlaceLocation />}
+            />
+
+            <Route
+              path="/passenger/account/saved-places/location/edit/:id"
+              element={<SavedPlaceLocation />}
+            />
+
+            <Route
+              path="/passenger/account/saved-places/map"
+              element={<SavedPlaceMap />}
+            />
+
+            <Route
+              path="/passenger/account/saved-places/name"
+              element={<NameSavedPlace />}
+            />
+
+            <Route
+              path="/passenger/account/rate-us"
+              element={<PassengerRateUs />}
+            />
+
+            <Route
+              path="/passenger/account/support"
+              element={<PassengerSupport />}
+            />
+
+            <Route
+              path="/passenger/account/support/articles"
+              element={<SupportArticles />}
+            />
+
+            <Route
+              path="/passenger/account/support/live-chat"
+              element={<LiveSupportChat />}
+            />
+
+            <Route
+              path="/passenger/account/support/live-chat/:conversationId"
+              element={<LiveChatConversation />}
+            />
+
+            <Route
+              path="/passenger/account/support/tickets"
+              element={<Tickets />}
+            />
+
+            <Route
+              path="/passenger/account/support/tickets/new"
+              element={<RaiseTicket />}
+            />
+
+            <Route
+              path="/passenger/account/support/tickets/:ticketId"
+              element={<TicketConversation />}
+            />
+          </Route>
+        </Routes>
+      </div>
+
+      {/* BottomNav only shows on app pages, and never underneath the splash overlay */}
+
+      {showNav && !showSplash && <BottomNav />}
+
+      {/* Splash screen overlay - only on app routes */}
+
+      {showSplash && (
+        <div
+          className={`fixed inset-0 z-50 transition-opacity duration-500 ease-out ${
+            fadeOut ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
+        >
+          <SplashScreen />
+        </div>
+      )}
+    </>
+  );
 }
 
 function App() {
-    return (
-        <QueryClientProvider client={queryClient}>
-            <BrowserRouter>
-                <PassengerProfileProvider>
-                    <PassengerRideProvider>
-                        <PassengerSafetyProvider>
-                            <PassengerSavedPlacesProvider>
-                                <PassengerSupportProvider>
-                                    <AppRoutes />
-                                </PassengerSupportProvider>
-                            </PassengerSavedPlacesProvider>
-                        </PassengerSafetyProvider>
-                    </PassengerRideProvider>
-                </PassengerProfileProvider>
-            </BrowserRouter>
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <PassengerProfileProvider>
+          <PassengerRideProvider>
+            <PassengerSafetyProvider>
+              <PassengerSavedPlacesProvider>
+                <PassengerSupportProvider>
+                  <AppRoutes />
+                </PassengerSupportProvider>
+              </PassengerSavedPlacesProvider>
+            </PassengerSafetyProvider>
+          </PassengerRideProvider>
+        </PassengerProfileProvider>
+      </BrowserRouter>
 
-            <ReactQueryDevtools initialIsOpen={false} />
-        </QueryClientProvider>
-    );
+      <ReactQueryDevtools initialIsOpen={false} />
+    </QueryClientProvider>
+  );
 }
 
 export default App;

@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
-  ChevronsRight,
   Star,
   Delete,
   X,
@@ -15,6 +14,8 @@ import {
 import { TopBar } from "../components/MapBackdrop";
 import DriverRideMap from "../components/DriverRideMap";
 import CollapsibleSheet from "../components/CollapsibleSheet";
+import SlideToConfirm from "../components/SlideToConfirm";
+import RideRequestCard from "../components/RideRequestCard";
 import RideChatScreen from "../components/RideChatScreen";
 import CallOptionsSheet from "../components/CallOptionsSheet";
 import ShareTripSheet from "../components/ShareTripSheet";
@@ -113,7 +114,9 @@ function DriverCard({
 
 export default function DriverRideFlowPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>("request");
+  // Accepting on the home request card sends us here already accepted.
+  const preAccepted = !!(useLocation().state as any)?.accepted;
+  const [step, setStep] = useState<Step>(preAccepted ? "details" : "request");
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -241,14 +244,16 @@ export default function DriverRideFlowPage() {
     if (!rideQuery.data) return;
     if (!synced.current) {
       synced.current = true;
-      setStep(stepForStatus(rideQuery.data.status) as Step);
+      const s = stepForStatus(rideQuery.data.status) as Step;
+      // a not-yet-updated status must not send an accepted ride back to "Accept"
+      setStep(preAccepted && s === "request" ? "details" : s);
     }
     if (rideQuery.data.status === "cancelled") {
       setApiError("The rider cancelled this ride.");
       const t = window.setTimeout(() => navigate("/driver/home"), 2000);
       return () => window.clearTimeout(t);
     }
-  }, [rideQuery.data, navigate]);
+  }, [rideQuery.data, navigate, preAccepted]);
 
   // Time waiting at the pickup point, counted from when the driver arrived.
   const [waited, setWaited] = useState(0);
@@ -368,6 +373,7 @@ export default function DriverRideFlowPage() {
           pickupCoords={ride.pickupCoords}
           dropoffCoords={ride.dropoffCoords}
           heading={step === "dropoff" || step === "confirm" ? "dropoff" : "pickup"}
+          waiting={step === "notified"}
         >
           <TopBar
             showBack={
@@ -412,44 +418,44 @@ export default function DriverRideFlowPage() {
         </DriverRideMap>
       </div>
 
+      {/* ===================== RIDE REQUEST CARD ===================== */}
+      {step === "request" && (
+        <div className="absolute inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
+          <RideRequestCard
+            fare={ride.fare}
+            passengerName={ride.passengerName}
+            passengerPhoto={ride.passengerPhoto}
+            passengerInitials={ride.passengerInitials}
+            rating={ride.passengerRating}
+            pickupLabel={`${
+              ride.durationToPickup && ride.distanceToPickup
+                ? `${ride.durationToPickup} (${ride.distanceToPickup})`
+                : ride.durationToPickup ?? ride.distanceToPickup ?? "Pickup"
+            } away`}
+            pickupAddress={ride.pickupAddress !== "—" ? ride.pickupAddress : undefined}
+            tripLabel={
+              ride.tripDuration || ride.tripDistance
+                ? `${[ride.tripDuration, ride.tripDistance && `(${ride.tripDistance})`]
+                    .filter(Boolean)
+                    .join(" ")} trip`
+                : "Trip"
+            }
+            dropoffAddress={ride.dropoffAddress !== "—" ? ride.dropoffAddress : undefined}
+            accepting={accept.isPending || enRoute.isPending}
+            error={apiError}
+            onAccept={onAccept}
+            onDecline={onDecline}
+          />
+        </div>
+      )}
+
       {/* ========================= BOTTOM SHEET ========================== */}
+      {step !== "request" && (
       <CollapsibleSheet defaultOpen>
         {apiError && (
           <p className="mb-2 text-center text-xs font-semibold text-[#E53935]">
             {apiError}
           </p>
-        )}
-
-        {step === "request" && (
-          <>
-            <p className="text-2xl font-extrabold text-[#1F2937]">{naira(ride.fare)}</p>
-            <div className="mt-1 flex items-center gap-1 text-xs text-[#4B5768]">
-              <Star size={13} className="fill-[#F4C542] text-[#F4C542]" /> {ride.passengerRating?.toFixed(1) ?? "—"} · {ride.passengerName}
-            </div>
-            <div className="mt-2 space-y-1 text-xs text-[#4B5768]">
-              <p>{[ride.durationToPickup, ride.distanceToPickup].filter(Boolean).join(" · ") || "—"} away</p>
-              <p>Trip: {[ride.tripDuration, ride.tripDistance].filter(Boolean).join(" · ") || "—"}</p>
-              <p className="truncate text-[#9AA5B8]">Pickup at {ride.pickupAddress}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onAccept}
-              disabled={busy}
-              className="mt-4 flex w-full items-center justify-between rounded-2xl bg-[#6E43A3] px-4 py-3 text-base font-bold text-white shadow-sm active:scale-[0.99] disabled:opacity-60"
-            >
-              <ChevronsRight size={18} />
-              <span>{accept.isPending ? "Accepting..." : "Drag to Accept"}</span>
-              <ChevronsRight size={18} />
-            </button>
-            <button
-              type="button"
-              onClick={onDecline}
-              disabled={busy}
-              className="mt-2 w-full py-2 text-sm font-semibold text-[#E53935] disabled:opacity-60"
-            >
-              Decline
-            </button>
-          </>
         )}
 
         {(step === "details" || step === "transit") && (
@@ -489,23 +495,23 @@ export default function DriverRideFlowPage() {
         {step === "notified" && (
           <>
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-[#1F2937]">
-                Passenger Notified
+              <p className="flex items-center gap-2 text-sm font-semibold text-[#1F2937]">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="sd-dot-ping absolute inset-0 rounded-full bg-[#F59E0B]" />
+                  <span className="sd-blink relative h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />
+                </span>
+                Passenger notified · waiting
               </p>
-              <span className="text-xs font-semibold text-[#9AA5B8]">
+              <span className="sd-blink rounded-full bg-[#FFF6D6] px-2.5 py-1 text-xs font-bold tabular-nums text-[#B7791F]">
                 {waitedLabel}
               </span>
             </div>
             <DriverCard ride={ride} onMessage={() => setChatOpen(true)} onCall={() => setCallSheet(true)} />
-            <button
-              type="button"
-              onClick={() => setStep("verify")}
-              className="mt-4 flex w-full items-center justify-between rounded-2xl bg-[#6E43A3] px-4 py-3 text-base font-bold text-white shadow-sm active:scale-[0.99]"
-            >
-              <ChevronsRight size={18} />
-              <span>Drag to verify passenger</span>
-              <ChevronsRight size={18} />
-            </button>
+            <SlideToConfirm
+              className="mt-4"
+              label="Drag to verify passenger"
+              onConfirm={() => setStep("verify")}
+            />
             <button
               type="button"
               onClick={onCancel}
@@ -523,16 +529,13 @@ export default function DriverRideFlowPage() {
               {[ride.tripDuration, ride.tripDistance].filter(Boolean).join(" · ") || "On trip"}
             </p>
             <p className="mt-0.5 text-xs text-[#9AA5B8]">Dropping off {ride.passengerName}</p>
-            <button
-              type="button"
-              onClick={onComplete}
-              disabled={busy}
-              className="mt-4 flex w-full items-center justify-between rounded-2xl bg-[#6E43A3] px-4 py-3 text-base font-bold text-white shadow-sm active:scale-[0.99]"
-            >
-              <ChevronsRight size={18} />
-              <span>Drag — Arrived at dropoff</span>
-              <ChevronsRight size={18} />
-            </button>
+            <SlideToConfirm
+              className="mt-4"
+              label="Drag — Arrived at dropoff"
+              busyLabel="Completing…"
+              busy={complete.isPending}
+              onConfirm={onComplete}
+            />
           </>
         )}
 
@@ -558,18 +561,15 @@ export default function DriverRideFlowPage() {
                 <span>{naira((settled?.finalFare ?? ride.fare ?? 0) + (ride.tip ?? 0))}</span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate("/driver/rate-passenger", { state: { rideId } })}
-              className="mt-4 flex w-full items-center justify-between rounded-2xl bg-[#6E43A3] px-4 py-3 text-base font-bold text-white shadow-sm active:scale-[0.99]"
-            >
-              <ChevronsRight size={18} />
-              <span>Drag to Confirm Price</span>
-              <ChevronsRight size={18} />
-            </button>
+            <SlideToConfirm
+              className="mt-4"
+              label="Drag to Confirm Price"
+              onConfirm={() => navigate("/driver/rate-passenger", { state: { rideId } })}
+            />
           </>
         )}
       </CollapsibleSheet>
+      )}
 
       {shareOpen && rideId && (
         <ShareTripSheet rideId={rideId} onClose={() => setShareOpen(false)} />
@@ -703,16 +703,12 @@ export default function DriverRideFlowPage() {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={submitPin}
+            <SlideToConfirm
+              className="mt-4"
+              label={pin.length < 4 ? "Enter the 4-digit PIN" : "Drag to verify passenger"}
               disabled={pin.length < 4}
-              className="mt-4 flex w-full items-center justify-between rounded-2xl bg-[#6E43A3] px-4 py-3 text-base font-bold text-white shadow-sm disabled:opacity-40"
-            >
-              <ChevronsRight size={18} />
-              <span>Drag to verify passenger</span>
-              <ChevronsRight size={18} />
-            </button>
+              onConfirm={submitPin}
+            />
           </div>
         </div>
       )}
