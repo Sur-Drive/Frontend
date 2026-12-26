@@ -4,112 +4,144 @@ import type {
   RideV2State,
   TierOption,
   VehicleCategory,
-  VehicleKind,
 } from "./rideV2.types";
 
 export const RIDE_V2_BASE =
   "/passenger/ride-v2";
 
+/* =====================================================
+   VEHICLE CATEGORY PRESENTATION
+===================================================== */
+
 export const CATEGORIES: CategoryOption[] = [
   {
     id: "sedan",
     name: "Sedan",
-    passengers: "Up to 4 passengers",
-    luggage: "2 standard boxes",
+    passengers: "Up to 5 seats",
+    luggage: "Up to 3 standard boxes",
   },
   {
     id: "suv",
     name: "SUV",
-    passengers: "Up to 6 passengers",
-    luggage: "4 standard boxes",
+    passengers: "5–18 seats",
+    luggage: "Up to 8 standard boxes",
   },
   {
     id: "bus",
     name: "Bus",
-    passengers: "Up to 18+ passengers",
-    luggage: "10 standard boxes",
+    passengers: "10–60 seats",
+    luggage: "Up to 20 standard boxes",
   },
 ];
 
-export const VEHICLE_KINDS: VehicleKind[] = [
-  {
-    id: "compact-sedan",
-    category: "sedan",
-    name: "Compact Sedan",
-    seats: 4,
-  },
-  {
-    id: "mid-size-sedan",
-    category: "sedan",
-    name: "Mid-size Sedan",
-    seats: 4,
-  },
-  {
-    id: "full-size-sedan",
-    category: "sedan",
-    name: "Full-size Sedan",
-    seats: 4,
-  },
-  {
-    id: "compact-suv",
-    category: "suv",
-    name: "Compact SUV",
-    seats: 5,
-  },
-  {
-    id: "mid-size-suv",
-    category: "suv",
-    name: "Mid-size SUV",
-    seats: 7,
-  },
-  {
-    id: "full-size-suv",
-    category: "suv",
-    name: "Full-size SUV",
-    seats: 7,
-  },
-  {
-    id: "minivan",
-    category: "suv",
-    name: "Minivan / MPV",
-    seats: 8,
-  },
-  {
-    id: "minibus",
-    category: "bus",
-    name: "Minibus",
-    seats: 12,
-  },
-  {
-    id: "standard-bus",
-    category: "bus",
-    name: "Standard Bus",
-    seats: 18,
-  },
-  {
-    id: "large-bus",
-    category: "bus",
-    name: "Large Bus",
-    seats: 24,
-  },
-];
+/* =====================================================
+   SERVICE TIER DEFINITIONS
 
-export function getVehicleKinds(
+   Prices are provided by POST /rides/estimate.
+===================================================== */
+
+export type TierDefinition = Pick<
+  TierOption,
+  "id" | "grade" | "name" | "description"
+>;
+
+export function getServiceTierDefinitions(
   category: VehicleCategory,
-  extraLarge: boolean,
-) {
-  return VEHICLE_KINDS.filter((kind) => {
-    if (kind.category !== category) {
-      return false;
-    }
+): TierDefinition[] {
+  const tiers: TierDefinition[] = [
+    {
+      id: "comfort",
+      grade: "A",
+      name: "Comfort",
+      description: "Newest, best-kept vehicles",
+    },
+    {
+      id: "economy",
+      grade: "B",
+      name: "Economy",
+      description: "Good condition, everyday value",
+    },
+  ];
 
-    if (extraLarge) {
-      return kind.seats > 6;
-    }
+  if (category === "sedan") {
+    tiers.push({
+      id: "affordable",
+      grade: "C",
+      name: "Affordable",
+      description: "Budget-friendly everyday rides",
+    });
+  }
 
-    return true;
-  });
+  return tiers;
 }
+
+/* =====================================================
+   INITIAL BOOKING STATE
+===================================================== */
+
+export const INITIAL_RIDE_V2: RideV2State = {
+  rideId: null,
+  backendStatus: null,
+
+  category: "sedan",
+  extraLarge: false,
+
+  vehicleKindId: null,
+  vehicleKind: null,
+
+  tier: null,
+
+  paymentMethod: "wallet",
+  pricingMode: "system",
+
+  systemPrice: 0,
+  offerPrice: 0,
+  counterPrice: 0,
+  agreedPrice: 0,
+
+  status: "planning",
+
+  driver: null,
+
+  verificationPin: "",
+  vehicleMatched: null,
+
+  rating: 0,
+  feedback: [],
+  comment: "",
+};
+
+/* =====================================================
+   CURRENCY
+===================================================== */
+
+export function formatMoney(amount: number) {
+  return `₦${amount.toLocaleString("en-NG")}`;
+}
+
+/* =====================================================
+   DRIVER FEEDBACK
+===================================================== */
+
+export const FEEDBACK_OPTIONS = [
+  "Car matched the photos",
+  "Car didn't match photos",
+  "Clean car",
+  "Professional",
+  "Smooth driving",
+  "On time",
+  "Great conversation",
+  "Friendly",
+  "Driver asked for extra fee",
+  "AC not working",
+  "Car not clean",
+];
+
+
+
+
+//DELETE FROM HERE LATER
+
 
 export function getServiceTiers(
   category: VehicleCategory,
@@ -181,45 +213,3 @@ export const PREVIEW_DRIVER: RideDriver = {
   },
 };
 
-export const INITIAL_RIDE_V2: RideV2State = {
-  category: "sedan",
-  extraLarge: false,
-  vehicleKindId: null,
-  tier: null,
-
-  paymentMethod: "wallet",
-
-  systemPrice: 0,
-  offerPrice: 0,
-  counterPrice: 0,
-  agreedPrice: 0,
-
-  status: "planning",
-
-  driver: null,
-
-  verificationPin: "4829",
-  vehicleMatched: null,
-
-  rating: 0,
-  feedback: [],
-  comment: "",
-};
-
-export function formatMoney(amount: number) {
-  return `₦${amount.toLocaleString("en-NG")}`;
-}
-
-export const FEEDBACK_OPTIONS = [
-  "Car matched the photos",
-  "Car didn't match photos",
-  "Clean car",
-  "Professional",
-  "Smooth driving",
-  "On time",
-  "Great conversation",
-  "Friendly",
-  "Driver asked for extra fee",
-  "AC not working",
-  "Car not clean",
-];

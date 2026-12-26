@@ -60,6 +60,8 @@ import type {
 } from "../../../types/passengerRide";
 import type { PassengerRecentDestination } from "../../../types/passengerHome";
 import { passengerHomeApi } from "../../../api/passenger/home.api";
+import { useRideV2 } from "./RideV2Context";
+import { RIDE_V2_BASE } from "./rideV2.config";
 
 type ActiveLocationField =
   | "pickup"
@@ -101,6 +103,11 @@ export default function BookRideV2() {
 
   const locationQuery =
     usePassengerLocation();
+
+    const {
+  booking,
+  clearEstimate,
+} = useRideV2();
 
     const pickupEditedRef = useRef(false);
 const pickupHydratedRef = useRef(false);
@@ -801,68 +808,40 @@ const handleRecentDestinationSelect = (
    * Validate planning data before
    * continuing to ride selection.
    */
-  const handleContinue = () => {
-    if (!ride.pickup) {
-      toast.error(
-        "Choose your pickup location.",
-      );
-
-      return;
-    }
-
-    if (!ride.destination) {
-      toast.error(
-        "Choose your destination.",
-      );
-
-      return;
-    }
-
-    if (
-      !ride.pickup.coordinates
-    ) {
-      toast.error(
-        "Pickup coordinates are unavailable.",
-      );
-
-      return;
-    }
-
-    if (
-      !ride.destination
-        .coordinates
-    ) {
-      toast.error(
-        "Destination coordinates are unavailable.",
-      );
-
-      return;
-    }
-
-    const invalidStop =
-      ride.stops.some(
-        (stop) =>
-          !stop.coordinates &&
-          !stop.address &&
-          !stop.savedPlaceId,
-      );
-
-    if (invalidStop) {
-      toast.error(
-        "One of your stops does not have a valid location.",
-      );
-
-      return;
-    }
-
-    setRideStatus(
-      "selecting",
+ const handleContinue = () => {
+  if (booking.rideId || ride.rideId) {
+    toast.error(
+      "You already have a ride request.",
     );
 
-    navigate(
-      "/passenger/ride-v2/category",
+    return;
+  }
+
+  if (
+    !ride.pickup?.coordinates ||
+    !ride.destination?.coordinates
+  ) {
+    toast.error(
+      "Please select your pickup and destination.",
     );
-  };
+
+    return;
+  }
+
+  if (ride.stops.length > 0) {
+    toast.error(
+      "Multi-stop fare estimation is not yet available.",
+    );
+
+    return;
+  }
+
+  clearEstimate();
+
+  navigate(
+    `${RIDE_V2_BASE}/category`,
+  );
+};
 
   /**
    * Whether both main route points

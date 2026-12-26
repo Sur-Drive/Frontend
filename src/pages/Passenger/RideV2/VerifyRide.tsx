@@ -21,6 +21,8 @@ import {
 import {
   useRideV2,
 } from "./RideV2Context";
+import { useActiveRideV2 } from "../../../hooks/passenger/rideV2/useActiveRideV2";
+import { rideV2Api } from "../../../api/passenger/rideV2.api";
 
 export default function VerifyRide() {
   const navigate = useNavigate();
@@ -30,7 +32,30 @@ export default function VerifyRide() {
     updateBooking,
   } = useRideV2();
 
+  const {
+  backendRide,
+  busy,
+  error,
+  mutate,
+  refresh,
+} = useActiveRideV2();
+
+const matchConfirmed =
+  backendRide?.matchConfirmation
+    ?.confirmedByRider === true;
+
   const driver = booking.driver;
+
+  const confirmMatch = async () => {
+  await mutate((rideId) =>
+    rideV2Api.verifyMatch(
+      rideId,
+      {
+        matches: true,
+      },
+    ),
+  );
+};
 
   if (!driver) {
     return (
@@ -153,30 +178,26 @@ export default function VerifyRide() {
 
           <div className="grid grid-cols-2 gap-3">
             <RideButton
-              variant="danger"
-              onClick={() => {
-                updateBooking({
-                  vehicleMatched: false,
-                });
+  variant="danger"
+  disabled={busy}
+  onClick={() =>
+    navigate(
+      `${RIDE_V2_BASE}/emergency`,
+    )
+  }
+>
+  No, they don't
+</RideButton>
 
-                navigate(
-                  `${RIDE_V2_BASE}/emergency`,
-                );
-              }}
-            >
-              No, they don't
-            </RideButton>
-
-            <RideButton
-              variant="success"
-              onClick={() =>
-                updateBooking({
-                  vehicleMatched: true,
-                })
-              }
-            >
-              Yes, they match
-            </RideButton>
+           <RideButton
+  variant="success"
+  disabled={busy || matchConfirmed}
+  onClick={confirmMatch}
+>
+  {matchConfirmed
+    ? "Match Confirmed"
+    : "Yes, they match"}
+</RideButton>
           </div>
 
           <div className="mt-3 flex items-start gap-2 text-xs text-[#E45D3D]">
@@ -200,22 +221,15 @@ export default function VerifyRide() {
 
         <div className="pt-10 mt-auto">
           <RideButton
-            disabled={
-              booking.vehicleMatched !== true
-            }
-            onClick={() => {
-              updateBooking({
-                status: "in-trip",
-              });
-
-              navigate(
-                `${RIDE_V2_BASE}/active-trip`,
-                { replace: true },
-              );
-            }}
-          >
-            Confirm & Start Trip
-          </RideButton>
+  disabled={
+    busy || !matchConfirmed
+  }
+  onClick={() => void refresh()}
+>
+  {matchConfirmed
+    ? "Waiting for Driver to Start"
+    : "Confirm & Start Trip"}
+</RideButton>
         </div>
       </main>
     </div>

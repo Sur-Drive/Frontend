@@ -158,7 +158,8 @@ const [locationUpdated, setLocationUpdated] =
 
   const handleWhereTo = () => {
     navigate(
-      "/passenger/book-ride",
+      // "/passenger/book-ride",
+      "/passenger/ride-v2/book"
     );
   };
 
@@ -166,7 +167,8 @@ const [locationUpdated, setLocationUpdated] =
     place: PassengerSavedPlace,
   ) => {
     navigate(
-      "/passenger/book-ride",
+      // "/passenger/book-ride",
+      "/passenger/ride-v2/book",
       {
         state: {
           destination: {

@@ -408,6 +408,210 @@ const destinationMarkerHtml = `
    COMPONENT
 ===================================================== */
 
+// export default function PassengerMap({
+//   center,
+//   userLocation,
+//   pickup,
+//   destination,
+//   zoom = 15,
+//   interactive = true,
+//   followMode = false,
+//   heading = 0,
+//   showTraffic = false,
+//   tilt = 0,
+//   puckSize = 38,
+//   puckMode = "driving",
+//   onMapClick,
+//   routePoints = [],
+// animateRoute = false,
+// fitRoute = false,
+//   locationMarkerVariant = "standard",
+//   driverCar = null,
+//   trackDriver = false,
+// }: PassengerMapProps) {
+//   const markers = useMemo<MapMarkerSpec[]>(() => {
+//     const items: MapMarkerSpec[] = [];
+
+//     /* -----------------------------------------
+//        PASSENGER CURRENT LOCATION
+//     ----------------------------------------- */
+
+//     if (userLocation && !followMode) {
+//       const isCinematic =
+//         locationMarkerVariant === "cinematic";
+
+//       items.push({
+//         id: "passenger-current-location",
+//         lat: userLocation.lat,
+//         lng: userLocation.lng,
+
+//         html: isCinematic
+//           ? cinematicLocationHtml
+//           : passengerLocationHtml,
+
+//         /*
+//          * Anchor coordinates must match the
+//          * marker HTML dimensions.
+//          *
+//          * Standard: 42 x 42
+//          * Cinematic: 180 x 180
+//          */
+//         anchor: isCinematic
+//           ? [90, 90]
+//           : [21, 21],
+//       });
+//     }
+
+//     /* -----------------------------------------
+//        PICKUP
+//     ----------------------------------------- */
+
+//     // if (pickup?.coordinates && !followMode) {
+//     const pickupMatchesUser =
+//   Boolean(
+//     userLocation &&
+//     pickup?.coordinates &&
+//     Math.abs(
+//       userLocation.lat - pickup.coordinates.lat,
+//     ) < 0.00001 &&
+//     Math.abs(
+//       userLocation.lng - pickup.coordinates.lng,
+//     ) < 0.00001,
+//   );
+
+// if (
+//   pickup?.coordinates &&
+//   !followMode &&
+//   !(
+//     locationMarkerVariant === "cinematic" &&
+//     pickupMatchesUser
+//   )
+// ) {
+//       items.push({
+//         id: "ride-pickup",
+//         lat: pickup.coordinates.lat,
+//         lng: pickup.coordinates.lng,
+//         html: pickupMarkerHtml,
+//         anchor: [23, 46],
+//       });
+//     }
+
+//     /* -----------------------------------------
+//        DESTINATION
+//     ----------------------------------------- */
+
+//     if (destination?.coordinates) {
+//       items.push({
+//         id: "ride-destination",
+//         lat: destination.coordinates.lat,
+//         lng: destination.coordinates.lng,
+//         html: destinationMarkerHtml,
+//         anchor: [23, 46],
+//       });
+//     }
+
+//     if (
+//   driverCar &&
+//   Number.isFinite(driverCar.lat) &&
+//   Number.isFinite(driverCar.lng)
+// ) {
+//   items.push({
+//     id: "live-driver-car",
+//     lat: driverCar.lat,
+//     lng: driverCar.lng,
+//     heading: Number.isFinite(driverCar.heading)
+//       ? driverCar.heading
+//       : 0,
+//     html: driverCarMarkerHtml(),
+//     anchor: [32, 32],
+//   });
+// }
+
+//     return items;
+//   }, [
+//     userLocation?.lat,
+//     userLocation?.lng,
+//     pickup?.coordinates?.lat,
+//     pickup?.coordinates?.lng,
+//     destination?.coordinates?.lat,
+//     destination?.coordinates?.lng,
+//     followMode,
+//     locationMarkerVariant,
+//     driverCar?.lat,
+// driverCar?.lng,
+// driverCar?.heading,
+//   ]);
+
+//   const routes = useMemo<MapRouteSpec[]>(
+//   () =>
+//     routePoints.length >= 2
+//       ? [
+//           {
+//             id: "passenger-journey-route",
+//             points: routePoints,
+//             color: "#7442AD",
+//             weight: 6,
+//             opacity: 0.95,
+//           },
+//         ]
+//       : [],
+//   [routePoints],
+// );
+
+// // if (driverCar) {
+// //   markers.push({
+// //     id: "live-driver-car",
+// //     lat: driverCar.lat,
+// //     lng: driverCar.lng,
+// //     heading: driverCar.heading,
+// //     html: driverCarMarkerHtml(),
+// //     anchor: [32, 32],
+// //   });
+// // }
+
+//   return (
+//     <div className="absolute inset-0 w-full h-full">
+//       {/* <LazyGoogleMap
+//         center={center}
+//         zoom={zoom}
+//         markers={markers}
+//         onMapClick={onMapClick}
+//         interactive={interactive}
+//         followMode={followMode}
+//         heading={heading}
+//         showTraffic={showTraffic}
+//         tilt={tilt}
+//         puckSize={puckSize}
+//         puckMode={puckMode}
+//       /> */}
+//       <LazyGoogleMap
+//   center={center}
+//   zoom={zoom}
+//   markers={markers}
+//   routes={routes}
+//   animateRoute={animateRoute}
+//   fitRoute={fitRoute}
+//   onMapClick={onMapClick}
+//   interactive={interactive}
+//   followMode={followMode}
+//   heading={heading}
+//   showTraffic={showTraffic}
+//   tilt={tilt}
+//   puckSize={puckSize}
+//   puckMode={puckMode}
+//   trackPosition={
+//     trackDriver && driverCar
+//       ? {
+//           lat: driverCar.lat,
+//           lng: driverCar.lng,
+//         }
+//       : null
+//   }
+// />
+//     </div>
+//   );
+// }
+
 export default function PassengerMap({
   center,
   userLocation,
@@ -423,158 +627,197 @@ export default function PassengerMap({
   puckMode = "driving",
   onMapClick,
   routePoints = [],
-animateRoute = false,
-fitRoute = false,
+  animateRoute = false,
+  fitRoute = false,
   locationMarkerVariant = "standard",
   driverCar = null,
   trackDriver = false,
 }: PassengerMapProps) {
+  const userLat = userLocation?.lat;
+  const userLng = userLocation?.lng;
+
+  const pickupLat = pickup?.coordinates?.lat;
+  const pickupLng = pickup?.coordinates?.lng;
+
+  const destinationLat = destination?.coordinates?.lat;
+  const destinationLng = destination?.coordinates?.lng;
+
+  const driverLat = driverCar?.lat;
+  const driverLng = driverCar?.lng;
+  const driverHeading = driverCar?.heading;
+
   const markers = useMemo<MapMarkerSpec[]>(() => {
     const items: MapMarkerSpec[] = [];
 
-    /* -----------------------------------------
-       PASSENGER CURRENT LOCATION
-    ----------------------------------------- */
+    const isCinematic =
+      locationMarkerVariant === "cinematic";
 
-    if (userLocation && !followMode) {
-      const isCinematic =
-        locationMarkerVariant === "cinematic";
+    const hasUserLocation =
+      typeof userLat === "number" &&
+      typeof userLng === "number" &&
+      Number.isFinite(userLat) &&
+      Number.isFinite(userLng);
 
+    const hasPickup =
+      typeof pickupLat === "number" &&
+      typeof pickupLng === "number" &&
+      Number.isFinite(pickupLat) &&
+      Number.isFinite(pickupLng);
+
+    const hasDestination =
+      typeof destinationLat === "number" &&
+      typeof destinationLng === "number" &&
+      Number.isFinite(destinationLat) &&
+      Number.isFinite(destinationLng);
+
+    /* =========================================
+       PASSENGER LOCATION
+    ========================================= */
+
+    if (hasUserLocation && !followMode) {
       items.push({
         id: "passenger-current-location",
-        lat: userLocation.lat,
-        lng: userLocation.lng,
-
+        lat: userLat,
+        lng: userLng,
         html: isCinematic
           ? cinematicLocationHtml
           : passengerLocationHtml,
-
-        /*
-         * Anchor coordinates must match the
-         * marker HTML dimensions.
-         *
-         * Standard: 42 x 42
-         * Cinematic: 180 x 180
-         */
         anchor: isCinematic
           ? [90, 90]
           : [21, 21],
       });
     }
 
-    /* -----------------------------------------
-       PICKUP
-    ----------------------------------------- */
+    /* =========================================
+       PICKUP LOCATION
+    ========================================= */
 
-    // if (pickup?.coordinates && !followMode) {
     const pickupMatchesUser =
-  Boolean(
-    userLocation &&
-    pickup?.coordinates &&
-    Math.abs(
-      userLocation.lat - pickup.coordinates.lat,
-    ) < 0.00001 &&
-    Math.abs(
-      userLocation.lng - pickup.coordinates.lng,
-    ) < 0.00001,
-  );
+      hasUserLocation &&
+      hasPickup &&
+      Math.abs(userLat - pickupLat) < 0.00001 &&
+      Math.abs(userLng - pickupLng) < 0.00001;
 
-if (
-  pickup?.coordinates &&
-  !followMode &&
-  !(
-    locationMarkerVariant === "cinematic" &&
-    pickupMatchesUser
-  )
-) {
+    if (
+      hasPickup &&
+      !followMode &&
+      !(isCinematic && pickupMatchesUser)
+    ) {
       items.push({
         id: "ride-pickup",
-        lat: pickup.coordinates.lat,
-        lng: pickup.coordinates.lng,
+        lat: pickupLat,
+        lng: pickupLng,
         html: pickupMarkerHtml,
         anchor: [23, 46],
       });
     }
 
-    /* -----------------------------------------
-       DESTINATION
-    ----------------------------------------- */
+    /* =========================================
+       DESTINATION LOCATION
+    ========================================= */
 
-    if (destination?.coordinates) {
+    if (hasDestination) {
       items.push({
         id: "ride-destination",
-        lat: destination.coordinates.lat,
-        lng: destination.coordinates.lng,
+        lat: destinationLat,
+        lng: destinationLng,
         html: destinationMarkerHtml,
         anchor: [23, 46],
       });
     }
 
+    /* =========================================
+       LIVE DRIVER LOCATION
+    ========================================= */
+
     if (
-  driverCar &&
-  Number.isFinite(driverCar.lat) &&
-  Number.isFinite(driverCar.lng)
-) {
-  items.push({
-    id: "live-driver-car",
-    lat: driverCar.lat,
-    lng: driverCar.lng,
-    heading: Number.isFinite(driverCar.heading)
-      ? driverCar.heading
-      : 0,
-    html: driverCarMarkerHtml(),
-    anchor: [32, 32],
-  });
-}
+      typeof driverLat === "number" &&
+      typeof driverLng === "number" &&
+      Number.isFinite(driverLat) &&
+      Number.isFinite(driverLng)
+    ) {
+      items.push({
+        id: "live-driver-car",
+        lat: driverLat,
+        lng: driverLng,
+        heading:
+          typeof driverHeading === "number" &&
+          Number.isFinite(driverHeading)
+            ? driverHeading
+            : 0,
+        html: driverCarMarkerHtml(),
+        anchor: [32, 32],
+      });
+    }
 
     return items;
   }, [
-    userLocation?.lat,
-    userLocation?.lng,
-    pickup?.coordinates?.lat,
-    pickup?.coordinates?.lng,
-    destination?.coordinates?.lat,
-    destination?.coordinates?.lng,
+    userLat,
+    userLng,
+    pickupLat,
+    pickupLng,
+    destinationLat,
+    destinationLng,
+    driverLat,
+    driverLng,
+    driverHeading,
     followMode,
     locationMarkerVariant,
-    driverCar?.lat,
-driverCar?.lng,
-driverCar?.heading,
   ]);
 
-  const routes = useMemo<MapRouteSpec[]>(
-  () =>
-    routePoints.length >= 2
-      ? [
-          {
-            id: "passenger-journey-route",
-            points: routePoints,
-            color: "#7442AD",
-            weight: 6,
-            opacity: 0.95,
-          },
-        ]
-      : [],
-  [routePoints],
-);
+  /* =========================================
+     JOURNEY ROUTE
+  ========================================= */
 
-if (driverCar) {
-  markers.push({
-    id: "live-driver-car",
-    lat: driverCar.lat,
-    lng: driverCar.lng,
-    heading: driverCar.heading,
-    html: driverCarMarkerHtml(),
-    anchor: [32, 32],
-  });
-}
+  const routes = useMemo<MapRouteSpec[]>(() => {
+    if (routePoints.length < 2) {
+      return [];
+    }
+
+    return [
+      {
+        id: "passenger-journey-route",
+        points: routePoints,
+        color: "#7442AD",
+        weight: 6,
+        opacity: 0.95,
+      },
+    ];
+  }, [routePoints]);
+
+  /* =========================================
+     DRIVER CAMERA TRACKING
+  ========================================= */
+
+  const trackPosition = useMemo<Coordinates | null>(
+    () => {
+      if (
+        !trackDriver ||
+        typeof driverLat !== "number" ||
+        typeof driverLng !== "number" ||
+        !Number.isFinite(driverLat) ||
+        !Number.isFinite(driverLng)
+      ) {
+        return null;
+      }
+
+      return {
+        lat: driverLat,
+        lng: driverLng,
+      };
+    },
+    [trackDriver, driverLat, driverLng],
+  );
 
   return (
-    <div className="absolute inset-0 h-full w-full">
-      {/* <LazyGoogleMap
+    <div className="absolute inset-0 w-full h-full">
+      <LazyGoogleMap
         center={center}
         zoom={zoom}
         markers={markers}
+        routes={routes}
+        animateRoute={animateRoute}
+        fitRoute={fitRoute && !trackDriver}
         onMapClick={onMapClick}
         interactive={interactive}
         followMode={followMode}
@@ -583,327 +826,10 @@ if (driverCar) {
         tilt={tilt}
         puckSize={puckSize}
         puckMode={puckMode}
-      /> */}
-      <LazyGoogleMap
-  center={center}
-  zoom={zoom}
-  markers={markers}
-  routes={routes}
-  animateRoute={animateRoute}
-  fitRoute={fitRoute}
-  onMapClick={onMapClick}
-  interactive={interactive}
-  followMode={followMode}
-  heading={heading}
-  showTraffic={showTraffic}
-  tilt={tilt}
-  puckSize={puckSize}
-  puckMode={puckMode}
-  trackPosition={
-    trackDriver && driverCar
-      ? {
-          lat: driverCar.lat,
-          lng: driverCar.lng,
-        }
-      : null
-  }
-/>
+        trackPosition={trackPosition}
+      />
     </div>
   );
 }
 
 
-// import { useMemo } from "react";
-
-// import LazyGoogleMap from "../../map/LazyGoogleMap";
-// import type { MapMarkerSpec } from "../../map/GoogleMapView";
-
-// import type {
-//   Coordinates,
-//   RideLocation,
-// } from "../../../types/passengerRide";
-
-// interface PassengerMapProps {
-//   center: Coordinates;
-
-//   userLocation?: Coordinates | null;
-
-//   pickup?: RideLocation | null;
-
-//   destination?: RideLocation | null;
-
-//   zoom?: number;
-
-//   interactive?: boolean;
-
-//   followMode?: boolean;
-
-//   heading?: number;
-
-//   showTraffic?: boolean;
-
-//   tilt?: number;
-
-//   puckSize?: number;
-
-//   puckMode?:
-//     | "driving"
-//     | "walking"
-//     | "cycling"
-//     | "motorcycle";
-
-//   onMapClick?: (
-//     lat: number,
-//     lng: number,
-//     placeId?: string,
-//   ) => void;
-// }
-
-// /* =========================================
-//    PASSENGER CURRENT LOCATION
-// ========================================= */
-
-// const passengerLocationHtml = `
-//   <div
-//     style="
-//       position: relative;
-//       width: 42px;
-//       height: 42px;
-//       display: flex;
-//       align-items: center;
-//       justify-content: center;
-//     "
-//   >
-//     <div
-//       style="
-//         position: absolute;
-//         width: 42px;
-//         height: 42px;
-//         border-radius: 999px;
-//         background: rgba(116, 66, 173, 0.14);
-//       "
-//     ></div>
-
-//     <div
-//       style="
-//         position: absolute;
-//         width: 28px;
-//         height: 28px;
-//         border-radius: 999px;
-//         background: rgba(116, 66, 173, 0.22);
-//       "
-//     ></div>
-
-//     <div
-//       style="
-//         position: relative;
-//         width: 15px;
-//         height: 15px;
-//         border-radius: 999px;
-//         background: #7442AD;
-//         border: 3px solid white;
-//         box-shadow:
-//           0 3px 10px rgba(55, 30, 75, 0.25);
-//       "
-//     ></div>
-//   </div>
-// `;
-
-// /* =========================================
-//    PICKUP MARKER
-// ========================================= */
-
-// const pickupMarkerHtml = `
-//   <div
-//     style="
-//       position: relative;
-//       width: 46px;
-//       height: 54px;
-//       display: flex;
-//       align-items: flex-start;
-//       justify-content: center;
-//     "
-//   >
-//     <div
-//       style="
-//         width: 38px;
-//         height: 38px;
-//         border-radius: 50% 50% 50% 8px;
-//         background: #7442AD;
-//         border: 4px solid white;
-//         box-shadow:
-//           0 7px 18px rgba(72, 39, 95, 0.28);
-//         transform: rotate(-45deg);
-//         display: flex;
-//         align-items: center;
-//         justify-content: center;
-//       "
-//     >
-//       <div
-//         style="
-//           width: 10px;
-//           height: 10px;
-//           border-radius: 999px;
-//           background: white;
-//         "
-//       ></div>
-//     </div>
-//   </div>
-// `;
-
-// /* =========================================
-//    DESTINATION MARKER
-// ========================================= */
-
-// const destinationMarkerHtml = `
-//   <div
-//     style="
-//       position: relative;
-//       width: 46px;
-//       height: 54px;
-//       display: flex;
-//       align-items: flex-start;
-//       justify-content: center;
-//     "
-//   >
-//     <div
-//       style="
-//         width: 38px;
-//         height: 38px;
-//         border-radius: 50% 50% 50% 8px;
-//         background: #25212A;
-//         border: 4px solid white;
-//         box-shadow:
-//           0 7px 18px rgba(25, 20, 30, 0.25);
-//         transform: rotate(-45deg);
-//         display: flex;
-//         align-items: center;
-//         justify-content: center;
-//       "
-//     >
-//       <div
-//         style="
-//           width: 10px;
-//           height: 10px;
-//           border-radius: 999px;
-//           background: white;
-//         "
-//       ></div>
-//     </div>
-//   </div>
-// `;
-
-// export default function PassengerMap({
-//   center,
-
-//   userLocation,
-
-//   pickup,
-
-//   destination,
-
-//   zoom = 15,
-
-//   interactive = true,
-
-//   followMode = false,
-
-//   heading = 0,
-
-//   showTraffic = false,
-
-//   tilt = 0,
-
-//   puckSize = 38,
-
-//   puckMode = "driving",
-
-//   onMapClick,
-// }: PassengerMapProps) {
-//   const markers = useMemo<MapMarkerSpec[]>(() => {
-//     const items: MapMarkerSpec[] = [];
-
-//     /* -----------------------------------------
-//        CURRENT PASSENGER LOCATION
-//     ----------------------------------------- */
-
-//     if (userLocation && !followMode) {
-//       items.push({
-//         id: "passenger-current-location",
-
-//         lat: userLocation.lat,
-//         lng: userLocation.lng,
-
-//         html: passengerLocationHtml,
-
-//         anchor: [21, 21],
-//       });
-//     }
-
-//     /* -----------------------------------------
-//        PICKUP
-//     ----------------------------------------- */
-
-//     if (
-//       pickup?.coordinates &&
-//       !followMode
-//     ) {
-//       items.push({
-//         id: "ride-pickup",
-
-//         lat: pickup.coordinates.lat,
-//         lng: pickup.coordinates.lng,
-
-//         html: pickupMarkerHtml,
-
-//         anchor: [23, 46],
-//       });
-//     }
-
-//     /* -----------------------------------------
-//        DESTINATION
-//     ----------------------------------------- */
-
-//     if (destination?.coordinates) {
-//       items.push({
-//         id: "ride-destination",
-
-//         lat:
-//           destination.coordinates.lat,
-
-//         lng:
-//           destination.coordinates.lng,
-
-//         html:
-//           destinationMarkerHtml,
-
-//         anchor: [23, 46],
-//       });
-//     }
-
-//     return items;
-//   }, [
-//     userLocation,
-//     pickup,
-//     destination,
-//     followMode,
-//   ]);
-
-//   return (
-//     <div className="absolute inset-0 h-full w-full">
-//       <LazyGoogleMap
-//         center={center}
-//         zoom={zoom}
-//         markers={markers}
-//         onMapClick={onMapClick}
-//         interactive={interactive}
-//         followMode={followMode}
-//         heading={heading}
-//         showTraffic={showTraffic}
-//         tilt={tilt}
-//         puckSize={puckSize}
-//         puckMode={puckMode}
-//       />
-//     </div>
-//   );
-// }
