@@ -1,4 +1,5 @@
 import type { DriverVehicle } from "../api/accountVehicle";
+import type { AssessmentRecord } from "../api/assessment";
 
 export interface AssessmentDetails {
   plateNumber: string;
@@ -466,3 +467,100 @@ export const REMINDERS = [
   { daysBefore: 7, title: "Vehicle assessment due in 7 days", body: "Re-assess now to keep going online." },
   { daysBefore: 1, title: "Vehicle assessment due tomorrow", body: "After tomorrow you can’t go online until you pass." },
 ] as const;
+
+/* ---------------------------------------------------------------- */
+/*  From GET /assessment/current                                     */
+/* ---------------------------------------------------------------- */
+
+const upper = (v: unknown) => String(v ?? "").toUpperCase();
+
+/**
+ * Turns the backend's assessment record into the view the account and home
+ * screens use.
+ *  - PASSED (valid for 90 days) -> valid / due_soon / expired from validUntil
+ *  - EXPIRED                    -> expired
+ *  - anything else              -> the first-assessment window (deadline / daysLeft)
+ */
+export function assessmentFromApi(raw: AssessmentRecord | undefined, now = new Date()): AssessmentView {
+  if (!raw) return deriveAssessment(undefined, now);
+  const status = upper(raw.status);
+  const validUntil = toDate(raw.validUntil);
+
+  if ((status === "PASSED" || status === "EXPIRED") && validUntil) {
+    const passedAt = toDate(raw.passedAt) ?? new Date(validUntil.getTime() - 90 * DAY);
+    const total = Math.max(validUntil.getTime() - passedAt.getTime(), DAY);
+    const daysLeft = Math.ceil((validUntil.getTime() - now.getTime()) / DAY);
+    const view: AssessmentStatus =
+      status === "EXPIRED" || daysLeft < 0 ? "expired" : daysLeft <= DUE_SOON_DAYS ? "due_soon" : "valid";
+    return {
+      status: view,
+      daysLeft,
+      used: clamp01((now.getTime() - passedAt.getTime()) / total),
+      grade: raw.grade,
+      assessedLabel: `Assessed ${formatDate(passedAt)}`,
+      expiresOn: validUntil,
+      fromApi: true,
+      expiresLabel:
+        view === "valid"
+          ? `Valid until ${formatDate(validUntil)} · ${daysLeft} days`
+          : view === "due_soon"
+            ? `Expires ${formatDate(validUntil)} · ${daysLeft} days`
+            : `Expired ${formatDate(validUntil)}`,
+    };
+  }
+
+  // Not passed yet: the driver is inside the first-assessment window.
+  const deadline = toDate(raw.deadline);
+  const daysLeft =
+    typeof raw.daysLeft === "number"
+      ? raw.daysLeft
+      : deadline
+        ? Math.ceil((deadline.getTime() - now.getTime()) / DAY)
+        : FIRST_ASSESSMENT_DAYS;
+  const start = deadline ? new Date(deadline.getTime() - FIRST_ASSESSMENT_DAYS * DAY) : now;
+  return {
+    status: daysLeft < 0 ? "expired" : "none",
+    daysLeft,
+    used: clamp01(1 - daysLeft / FIRST_ASSESSMENT_DAYS),
+    assessedLabel: `Started ${formatDate(start)}`,
+    expiresLabel: `${Math.max(daysLeft, 0)} days left`,
+    expiresOn: deadline ?? undefined,
+    fromApi: true,
+  };
+}
+
+/** The outcome screen's data, from the backend's assessment status. */
+export function resultFromApi(raw: AssessmentRecord | undefined): AssessmentResult {
+  const status = upper(raw?.status);
+  const base = {
+    grade: raw?.grade,
+    expiresOn: toDate(raw?.validUntil) ?? undefined,
+    reasons: [] as AssessmentResult["reasons"],
+  };
+  if (status === "PASSED") return { ...base, state: "passed" };
+  if (status === "FAILED") {
+    return {
+      ...base,
+      state: "failed",
+      reasons: (raw?.failReasons ?? []).map((r) => ({ title: r.reason, action: r.detail })),
+    };
+  }
+  if (status === "PHYSICAL_REQUIRED") {
+    const at = toDate(raw?.physicalScheduledAt);
+    return {
+      ...base,
+      state: "physical",
+      physical: {
+        when: at
+          ? `${at
+              .toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })
+              .replace(",", "")
+              .replace(" at", " ·")}`
+          : undefined,
+        reason: raw?.failReasons?.[0]?.detail ?? raw?.failReasons?.[0]?.reason,
+      },
+    };
+  }
+  // SUBMITTED, IN_PROGRESS, REVIEW_REQUIRED, NOT_STARTED: still being checked.
+  return { ...base, state: "processing" };
+}

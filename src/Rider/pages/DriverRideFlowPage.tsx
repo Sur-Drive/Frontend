@@ -21,6 +21,8 @@ import CallOptionsSheet from "../components/CallOptionsSheet";
 import ShareTripSheet from "../components/ShareTripSheet";
 import { useActiveDriverRide, useDriverRideDetails } from "../hooks/useDriverRideDetails";
 import { useRideEvents, type RideOffer } from "../hooks/useRideSocket";
+import { useVehicleAssessment } from "../hooks/useAssessment";
+import { buildOfferView } from "../lib/offerView";
 import { mapEta, naira, stepForStatus, type DriverRideView } from "../lib/rideMap";
 import { useEta } from "../hooks/useDriverRide";
 import { useDriverLiveLocation } from "../hooks/useDriverLiveLocation";
@@ -30,12 +32,14 @@ import {
   useAcceptMatch,
   useArrived,
   useCancelRide,
+  useCounterOffer,
   useCompleteRide,
   useDeclineMatch,
   useEnRoute,
   useInProgress,
   useStartRide,
   useVerifyPickupCode,
+  useWithdrawCounter,
 } from "../hooks/useDriverRide";
 
 type Step =
@@ -202,6 +206,29 @@ export default function DriverRideFlowPage() {
     distanceToPickup: pickupEta.distance ?? base.distanceToPickup ?? (offer ? `${offer.distanceKm} km` : undefined),
   };
 
+  // Which request screen to show (rider's offer / system price / lower grade).
+  const { vehicle: driverVehicle, assessment } = useVehicleAssessment();
+  const offerView = buildOfferView(offer, ride, {
+    category: driverVehicle?.category,
+    grade: assessment.grade,
+    tier: assessment.tier,
+  });
+  // Counter-offer: PATCH /rides/:id/match/counter-offer, then the rider accepts
+  // (ride.driver_assigned) or rejects it. The driver can withdraw while waiting.
+  const counter = useCounterOffer();
+  const withdrawCounter = useWithdrawCounter();
+  const counterSent = useRef(false);
+  const sendCounterOffer = async (amount: number) => {
+    if (!rideId) throw new Error("This ride isn't loaded yet.");
+    await counter.mutateAsync({ rideId, counterPrice: amount });
+    counterSent.current = true;
+  };
+  const withdrawCounterOffer = async () => {
+    if (!rideId) return;
+    await withdrawCounter.mutateAsync(rideId);
+    counterSent.current = false;
+  };
+
   // Realtime ride events (events.html). The driver drives most transitions
   // themselves; these cover things the rider/system does to us.
   const qc = useQueryClient();
@@ -232,7 +259,22 @@ export default function DriverRideFlowPage() {
     "ride.route_updated": refresh, // rider changed the destination/stops
     reconnected: refresh,
     "ride.payment_pending": refresh,
-    "ride.driver_assigned": refresh,
+    // The rider accepted our counter-offer: head to the pickup.
+    "ride.driver_assigned": async () => {
+      refresh();
+      if (!counterSent.current || !rideId) return;
+      counterSent.current = false;
+      try {
+        await enRoute.mutateAsync(rideId);
+        setStep("details");
+      } catch (e) {
+        fail(e);
+      }
+    },
+    "ride.counter_rejected": () => {
+      counterSent.current = false;
+      navigate("/driver/home");
+    },
     "ride.started": refresh,
     "ride.driver_arrived": refresh,
   });
@@ -422,29 +464,20 @@ export default function DriverRideFlowPage() {
       {step === "request" && (
         <div className="absolute inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
           <RideRequestCard
-            fare={ride.fare}
-            passengerName={ride.passengerName}
+            view={offerView}
+            passengerName={ride.passengerName !== "Passenger" ? ride.passengerName : undefined}
             passengerPhoto={ride.passengerPhoto}
             passengerInitials={ride.passengerInitials}
             rating={ride.passengerRating}
-            pickupLabel={`${
-              ride.durationToPickup && ride.distanceToPickup
-                ? `${ride.durationToPickup} (${ride.distanceToPickup})`
-                : ride.durationToPickup ?? ride.distanceToPickup ?? "Pickup"
-            } away`}
+            etaLabel={ride.durationToPickup ? `${ride.durationToPickup} away` : undefined}
             pickupAddress={ride.pickupAddress !== "—" ? ride.pickupAddress : undefined}
-            tripLabel={
-              ride.tripDuration || ride.tripDistance
-                ? `${[ride.tripDuration, ride.tripDistance && `(${ride.tripDistance})`]
-                    .filter(Boolean)
-                    .join(" ")} trip`
-                : "Trip"
-            }
             dropoffAddress={ride.dropoffAddress !== "—" ? ride.dropoffAddress : undefined}
             accepting={accept.isPending || enRoute.isPending}
             error={apiError}
             onAccept={onAccept}
             onDecline={onDecline}
+            onCounter={sendCounterOffer}
+            onWithdrawCounter={withdrawCounterOffer}
           />
         </div>
       )}

@@ -172,6 +172,12 @@ export interface RideOffer {
   pickupAddress?: string;
   riderRating?: number;
   estimatedFare?: number;
+  /** Optional: rider named their own price (counter-offer flow). */
+  riderOffer?: number;
+  riderOfferPrice?: number;
+  systemPrice?: number;
+  /** Class the rider asked for, e.g. "economy". */
+  requestedCategory?: string;
 }
 
 /**
@@ -185,6 +191,17 @@ export function useRideOffers(enabled: boolean) {
   const [connected, setConnected] = useState(false);
   const [socketError, setSocketError] = useState<string | null>(null);
   const [lastEvent, setLastEvent] = useState<string | null>(null);
+  // While a counter-offer is waiting on the rider the offer clock is paused
+  // (the backend pauses its 45s clock too) and the rider has 60s to answer.
+  const deadlineRef = useRef(0);
+  const pausedAtRef = useRef<number | null>(null);
+  const counterTimer = useRef<number | undefined>(undefined);
+  // Set when the rider accepts our counter (ride.driver_assigned while we were waiting).
+  const [assignedRideId, setAssignedRideId] = useState<string | null>(null);
+  const endHold = () => {
+    window.clearTimeout(counterTimer.current);
+    pausedAtRef.current = null;
+  };
 
   useEffect(() => {
     if (!enabled) {
@@ -202,6 +219,8 @@ export function useRideOffers(enabled: boolean) {
     const onDisconnect = () => setConnected(false);
     const onOffer = (p: RideOffer) => {
       console.log("[socket] ride.offer_sent", p);
+      endHold();
+      setAssignedRideId(null);
       setOffer(p);
       // Make the request noticeable even if the screen is dimmed / app in background.
       try {
@@ -225,7 +244,19 @@ export function useRideOffers(enabled: boolean) {
       }
     };
     const onGone = (p: { rideId?: string }) =>
-      setOffer((cur) => (cur && cur.rideId === p?.rideId ? null : cur));
+      setOffer((cur) => {
+        if (cur && cur.rideId === p?.rideId) {
+          endHold();
+          return null;
+        }
+        return cur;
+      });
+    // The rider accepted our counter: the ride is ours. Keep the offer so the
+    // screen can open the ride; someone else's "assigned" just closes the offer.
+    const onAssigned = (p: { rideId?: string }) => {
+      if (pausedAtRef.current !== null) setAssignedRideId(p?.rideId ?? null);
+      else onGone(p);
+    };
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
@@ -237,7 +268,9 @@ export function useRideOffers(enabled: boolean) {
     socket.onAny(onAnyEvent);
     socket.on("ride.offer_sent", onOffer);
     socket.on("ride.cancelled", onGone);
-    socket.on("ride.driver_assigned", onGone);
+    socket.on("ride.driver_assigned", onAssigned);
+    // Event name assumed from ride.counter_offered / ride.counter_withdrawn; the 60s timer covers it if it never fires.
+    socket.on("ride.counter_rejected", onGone);
     setConnected(socket.connected);
 
     return () => {
@@ -247,7 +280,8 @@ export function useRideOffers(enabled: boolean) {
       socket.offAny(onAnyEvent);
       socket.off("ride.offer_sent", onOffer);
       socket.off("ride.cancelled", onGone);
-      socket.off("ride.driver_assigned", onGone);
+      socket.off("ride.driver_assigned", onAssigned);
+      socket.off("ride.counter_rejected", onGone);
       releaseRideSocket();
     };
   }, [enabled]);
@@ -258,9 +292,10 @@ export function useRideOffers(enabled: boolean) {
   useEffect(() => {
     if (!offer) return;
     const rawLeft = new Date(offer.expiresAt).getTime() - Date.now();
-    const deadline = rawLeft > 0 ? Date.now() + rawLeft : Date.now() + 30_000;
+    deadlineRef.current = rawLeft > 0 ? Date.now() + rawLeft : Date.now() + 30_000;
     const tick = () => {
-      const left = Math.ceil((deadline - Date.now()) / 1000);
+      if (pausedAtRef.current !== null) return; // counter-offer waiting on the rider
+      const left = Math.ceil((deadlineRef.current - Date.now()) / 1000);
       if (left <= 0) setOffer(null);
       else setSecondsLeft(left);
     };
@@ -269,6 +304,8 @@ export function useRideOffers(enabled: boolean) {
     return () => window.clearInterval(id);
   }, [offer]);
 
+  useEffect(() => () => window.clearTimeout(counterTimer.current), []);
+
   return {
     offer,
     secondsLeft,
@@ -276,6 +313,26 @@ export function useRideOffers(enabled: boolean) {
     socketError,
     lastEvent,
     clearOffer: () => setOffer(null),
+    /** The ride id the rider accepted our counter for (open the ride, then clearOffer). */
+    assignedRideId,
+    /**
+     * true  = a counter-offer is waiting on the rider: pause the countdown and
+     *         give up after 60s (the backend's counterExpiresAt);
+     * false = back to the normal countdown (counter withdrawn).
+     */
+    holdOffer: (hold: boolean) => {
+      if (hold && pausedAtRef.current === null) {
+        pausedAtRef.current = Date.now();
+        window.clearTimeout(counterTimer.current);
+        counterTimer.current = window.setTimeout(() => {
+          pausedAtRef.current = null;
+          setOffer(null);
+        }, 60_000);
+      } else if (!hold && pausedAtRef.current !== null) {
+        deadlineRef.current += Date.now() - pausedAtRef.current;
+        endHold();
+      }
+    },
   };
 }
 

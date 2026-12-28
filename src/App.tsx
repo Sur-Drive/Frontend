@@ -61,6 +61,9 @@ import AccountPage from "./Rider/pages/AccountPage";
 import RiderFrame from "./Rider/components/RiderFrame";
 
 import RatePassengerPage from "./Rider/pages/RatePassengerPage";
+import AssessmentFlowPage from "./Rider/pages/assessment/AssessmentFlowPage";
+import AssessmentResultPage from "./Rider/pages/assessment/AssessmentResultPage";
+import AssessmentRequiredPage from "./Rider/pages/assessment/AssessmentRequiredPage";
 
 import FeedPage from "./pages/FeedPage";
 
@@ -320,6 +323,9 @@ const NO_NAV_PAGES = [
   "/driver/earnings",
   "/driver/account",
   "/driver/rate-passenger",
+  "/driver/assessment",
+  "/driver/assessment/result",
+  "/driver/assessment-required",
   "/access-list",
   "/admin/login",
   "/admin/dashboard",
@@ -613,6 +619,30 @@ function AppRoutes() {
             element={
               <RiderFrame>
                 <AccountPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/assessment"
+            element={
+              <RiderFrame>
+                <AssessmentFlowPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/assessment/result"
+            element={
+              <RiderFrame>
+                <AssessmentResultPage />
+              </RiderFrame>
+            }
+          />
+          <Route
+            path="/driver/assessment-required"
+            element={
+              <RiderFrame>
+                <AssessmentRequiredPage />
               </RiderFrame>
             }
           />

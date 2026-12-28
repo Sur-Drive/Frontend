@@ -3,12 +3,14 @@ import {
   acceptRideMatch,
   cancelRide,
   completeRide,
+  counterRideOffer,
   declineRideMatch,
   getEta,
   markArrived,
   markEnRoute,
   markInProgress,
   startRide,
+  withdrawRideCounter,
   verifyPickupCode,
   type EtaParams,
 } from "../api/driverRides";
@@ -19,6 +21,12 @@ export const useDeclineMatch = () =>
     mutationFn: (v: { rideId: string; reason?: string }) =>
       declineRideMatch(v.rideId, v.reason),
   });
+export const useCounterOffer = () =>
+  useMutation({
+    mutationFn: (v: { rideId: string; counterPrice: number }) =>
+      counterRideOffer(v.rideId, v.counterPrice),
+  });
+export const useWithdrawCounter = () => useMutation({ mutationFn: withdrawRideCounter });
 export const useEnRoute = () => useMutation({ mutationFn: markEnRoute });
 export const useArrived = () => useMutation({ mutationFn: markArrived });
 export const useVerifyPickupCode = () =>

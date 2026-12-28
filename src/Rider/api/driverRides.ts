@@ -20,6 +20,14 @@ export const acceptRideMatch = (rideId: string) =>
 export const declineRideMatch = (rideId: string, reason?: string) =>
   act(rideId, "match/decline", "Failed to decline ride", reason ? { reason } : {});
 
+/** PATCH /rides/:rideId/match/counter-offer { counterPrice } — one counter per offer; the rider has 60s to answer. */
+export const counterRideOffer = (rideId: string, counterPrice: number) =>
+  driverFetch(`/rides/${enc(rideId)}/match/counter-offer`, "PATCH", "Couldn't send your counter-offer", { counterPrice });
+
+/** PATCH /rides/:rideId/match/withdraw-counter */
+export const withdrawRideCounter = (rideId: string) =>
+  driverFetch(`/rides/${enc(rideId)}/match/withdraw-counter`, "PATCH", "Couldn't withdraw your counter-offer");
+
 /** GET /rides/driver/:rideId */
 export const getDriverRide = (rideId: string) =>
   driverFetch(`/rides/driver/${enc(rideId)}`, "GET", "Failed to load ride");

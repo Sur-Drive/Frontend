@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays, Check, Clock, Info, MapPin, RefreshCw, TriangleAlert, User, X } from "lucide-react";
 import { FlowScreen, Note, OutlineButton, PrimaryButton } from "../../components/assessment/ui";
-import { useAssessmentResult } from "../../hooks/useAssessment";
+import { useAssessmentResult, useReschedulePhysical, useRetakeAssessment } from "../../hooks/useAssessment";
 import { formatDate, type AssessmentResult } from "../../lib/assessment";
 
 /**
  * Outcome of a submitted assessment (route: /driver/assessment/result).
- * UI only for now: no assessment API yet.
+ * Reads GET /assessment/current (polls while the automatic checks run).
  * Dev preview: ?result=processing|passed|failed|physical|approved
  */
 
@@ -146,6 +146,18 @@ function Approved({ r }: { r: AssessmentResult }) {
 
 function Failed({ r }: { r: AssessmentResult }) {
   const navigate = useNavigate();
+  const retake = useRetakeAssessment();
+  const [error, setError] = useState("");
+  // POST /assessment/retake resets it to IN_PROGRESS, then the flow starts again.
+  const onRetake = async () => {
+    setError("");
+    try {
+      await retake.mutateAsync();
+      navigate("/driver/assessment");
+    } catch (e: any) {
+      setError(e?.message ?? "Couldn't restart the assessment. Please try again.");
+    }
+  };
   return (
     <Shell
       tone="red"
@@ -155,7 +167,7 @@ function Failed({ r }: { r: AssessmentResult }) {
       footer={
         <>
           <OutlineButton onClick={() => navigate("/driver/account")}>Contact Support</OutlineButton>
-          <PrimaryButton onClick={() => navigate("/driver/assessment")}>Fix &amp; Retake</PrimaryButton>
+          <PrimaryButton onClick={onRetake} loading={retake.isPending}>Fix &amp; Retake</PrimaryButton>
         </>
       }
     >
@@ -173,6 +185,7 @@ function Failed({ r }: { r: AssessmentResult }) {
           ))}
         </div>
       </div>
+      {error && <div className="mt-4"><Note tone="danger" icon={<TriangleAlert size={20} />}>{error}</Note></div>}
       <div className="mt-6"><Note tone="warn" icon={<TriangleAlert size={20} />}>Your vehicle can’t go online until it passes.</Note></div>
     </Shell>
   );
@@ -180,9 +193,28 @@ function Failed({ r }: { r: AssessmentResult }) {
 
 function Physical({ r }: { r: AssessmentResult }) {
   const navigate = useNavigate();
-  // TODO(backend): confirm / reschedule calls once the API exists; local state only for now.
+  // PATCH /assessment/physical/reschedule records a new proposed date.
+  // TODO(backend): there is no "confirm appointment" endpoint yet, so Confirm stays local.
   const [confirmed, setConfirmed] = useState(false);
   const [requested, setRequested] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [date, setDate] = useState("");
+  const [why, setWhy] = useState("");
+  const [error, setError] = useState("");
+  const reschedule = useReschedulePhysical();
+  const sendReschedule = async () => {
+    setError("");
+    try {
+      await reschedule.mutateAsync({
+        proposedDate: new Date(date).toISOString(),
+        ...(why.trim() ? { reason: why.trim() } : {}),
+      });
+      setRequested(true);
+      setAsking(false);
+    } catch (e: any) {
+      setError(e?.message ?? "Couldn't send your request. Please try again.");
+    }
+  };
   const p = r.physical ?? {};
   const done = confirmed || p.confirmed;
   const rows = [
@@ -197,7 +229,11 @@ function Physical({ r }: { r: AssessmentResult }) {
       onBack={() => navigate("/driver/home")}
       footer={
         <div className="space-y-3">
-          <OutlineButton onClick={() => setRequested(true)}>{requested ? "Request sent" : "Request to Reschedule"}</OutlineButton>
+          {asking ? (
+            <PrimaryButton onClick={sendReschedule} loading={reschedule.isPending} disabled={!date}>Send Request</PrimaryButton>
+          ) : (
+            <OutlineButton onClick={() => !requested && setAsking(true)}>{requested ? "Request sent" : "Request to Reschedule"}</OutlineButton>
+          )}
           <PrimaryButton onClick={() => setConfirmed(true)} disabled={done}>
             {done ? "Appointment confirmed" : "Confirm Appointment"}
           </PrimaryButton>
@@ -219,6 +255,30 @@ function Physical({ r }: { r: AssessmentResult }) {
         <p className="text-[clamp(12px,3.5vw,15px)] text-[#6E7BA3]">Reason</p>
         <p className="mt-1 text-[clamp(14px,4vw,17px)] leading-snug text-[#2B2B2B]">{p.reason ?? "Raised by the onboarding review team."}</p>
       </div>
+      {asking && (
+        <div className="mt-4 space-y-3 rounded-3xl bg-white p-5 shadow-sm">
+          <label className="block">
+            <span className="text-[clamp(12px,3.5vw,15px)] text-[#6E7BA3]">Proposed date and time</span>
+            <input
+              type="datetime-local"
+              value={date}
+              min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+              onChange={(e) => setDate(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#E6E8F0] px-3 py-3 text-[clamp(14px,4vw,17px)] text-[#2B2B2B]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[clamp(12px,3.5vw,15px)] text-[#6E7BA3]">Reason (optional)</span>
+            <input
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#E6E8F0] px-3 py-3 text-[clamp(14px,4vw,17px)] text-[#2B2B2B]"
+            />
+          </label>
+        </div>
+      )}
+      {error && <div className="mt-4"><Note tone="danger" icon={<TriangleAlert size={20} />}>{error}</Note></div>}
+      {requested && <div className="mt-4"><Note icon={<Info size={20} />}>Your new date was sent. The review team will confirm it.</Note></div>}
       <div className="mt-4"><Note tone="warn" icon={<TriangleAlert size={20} />}>You can’t go online until the physical assessment is completed. Bring your vehicle documents and ID.</Note></div>
     </FlowScreen>
   );

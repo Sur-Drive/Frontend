@@ -122,11 +122,14 @@ function AssessmentCard({ a }: { a: AssessmentView }) {
 
 export default function VehicleInformationPage({ onBack }: { onBack: () => void }) {
   const navigate = useNavigate();
-  const { vehicle, assessment, isLoading, isError, error, refetch } = useVehicleAssessment();
+  const { vehicle, record, assessment, isLoading, isError, error, refetch } = useVehicleAssessment();
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
   const documents = useMemo(() => buildDocuments(vehicle), [vehicle]);
-  const vehicleName = vehicle?.vehicleModel || "Vehicle";
+  const vehicleName =
+    vehicle?.vehicleModel ||
+    [record?.vehicleMake, record?.vehicleModel].filter(Boolean).join(" ") ||
+    "Vehicle";
   const plate = vehicle?.plateNumber || "";
   const activeDoc = documents.find((d) => d.key === activeKey) || null;
 
@@ -143,8 +146,21 @@ export default function VehicleInformationPage({ onBack }: { onBack: () => void 
 
   const assessed = assessment.status !== "none";
   const banner = bannerText(assessment);
-  const showCta = assessment.status !== "valid";
-  const ctaLabel = assessment.status === "due_soon" ? "Start Re-assessment" : "Start Assessment";
+  // A submitted / failed / physical-check assessment opens its result screen
+  // instead of starting a new one.
+  const apiStatus = String(record?.status ?? "").toUpperCase();
+  const hasResult = ["SUBMITTED", "FAILED", "PHYSICAL_REQUIRED", "REVIEW_REQUIRED"].includes(apiStatus);
+  const showCta = assessment.status !== "valid" || hasResult;
+  const ctaLabel =
+    apiStatus === "FAILED"
+      ? "View Result & Retake"
+      : apiStatus === "PHYSICAL_REQUIRED"
+        ? "View Physical Assessment"
+        : hasResult
+          ? "View Assessment Status"
+          : assessment.status === "due_soon"
+            ? "Start Re-assessment"
+            : "Start Assessment";
   const chevron = "h-[clamp(16px,2.4dvh,20px)] w-[clamp(16px,2.4dvh,20px)]";
   const bannerTone =
     assessment.status === "expired"
@@ -267,7 +283,7 @@ export default function VehicleInformationPage({ onBack }: { onBack: () => void 
         <div className="shrink-0 px-[clamp(16px,5vw,24px)] pb-[clamp(16px,3.5dvh,28px)] pt-2">
           <button
             type="button"
-            onClick={() => navigate("/driver/assessment")}
+            onClick={() => navigate(hasResult ? "/driver/assessment/result" : "/driver/assessment")}
             className="h-14 w-full rounded-2xl bg-[#6E43A3] text-[clamp(16px,4.6vw,19px)] font-semibold text-white shadow-lg shadow-[#6E43A3]/30 transition active:scale-[0.99]"
           >
             {ctaLabel}

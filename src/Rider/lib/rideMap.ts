@@ -183,6 +183,14 @@ export interface DriverRideView {
   id?: string;
   status?: string;
   fare?: number;
+  /** What the passenger offered to pay, when they named their own price. */
+  riderOffer?: number;
+  /** The platform's own price for the trip (before any rider offer). */
+  systemPrice?: number;
+  /** Class the passenger asked for ("economy" | "comfort" | "suv" ...). */
+  requestedCategory?: string;
+  /** Passenger flagged the trip as extra large (luggage / group). */
+  extraLarge?: boolean;
   tip?: number;
   currency: string;
   passengerName: string;
@@ -403,6 +411,13 @@ export function mapRide(raw: any): DriverRideView {
         r.pricing?.total,
       ),
     ),
+    // Backend ride fields: systemPrice, riderOfferPrice, pricingMode, serviceTier, requiresXl.
+    riderOffer: num(
+      pick(r.riderOfferPrice, r.riderOffer, r.offeredFare, r.proposedFare, r.negotiation?.riderOffer),
+    ),
+    systemPrice: num(pick(r.systemPrice, r.systemFare, r.pricing?.systemPrice, r.pricing?.total)),
+    requestedCategory: pick(r.serviceTier, r.requestedTier, r.rideTier, r.rideType),
+    extraLarge: !!pick(r.requiresXl, r.extraLarge, r.isExtraLarge, false),
     tip: num(pick(r.tip, r.tipAmount)),
     currency: pick(r.currency, "NGN") as string,
     passengerName: name,

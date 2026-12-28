@@ -2,6 +2,51 @@ import { describeToken } from "../lib/driverSession";
 
 const API_BASE = "https://backend-production-01de.up.railway.app";
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Resolves when the browser reports it is online again (or after maxMs). */
+const waitForOnline = (maxMs: number) =>
+  new Promise<void>((resolve) => {
+    if (typeof navigator === "undefined" || navigator.onLine) return resolve();
+    const done = () => {
+      window.removeEventListener("online", done);
+      clearTimeout(t);
+      resolve();
+    };
+    const t = setTimeout(done, maxMs);
+    window.addEventListener("online", done);
+  });
+
+/**
+ * fetch that survives brief network drops. It only retries when fetch itself
+ * throws (ERR_NAME_NOT_RESOLVED, ERR_HTTP2_PING_FAILED, "Failed to fetch"),
+ * i.e. when no HTTP response came back. Real server answers (4xx/5xx) are
+ * never retried here.
+ */
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  attempts = 3,
+): Promise<Response> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      await waitForOnline(15000);
+      return await fetch(url, init);
+    } catch (e) {
+      lastErr = e;
+      console.warn(`[account] network error (attempt ${i + 1}/${attempts})`, e);
+      if (i < attempts - 1) await sleep(1500 * (i + 1));
+    }
+  }
+  const err: Error & { code?: string } = new Error(
+    "Couldn't reach the server. Check your internet connection and try again.",
+  );
+  err.code = "NETWORK_ERROR";
+  (err as any).cause = lastErr;
+  throw err;
+}
+
 /**
  * Logged-in driver account calls. Uses plain fetch with the driver's login
  * token ("token" in localStorage), NOT lib/apiClient.ts — that client
@@ -19,9 +64,12 @@ export async function driverFetch(
 
   // TEMP DEBUG LOGGING — shows whether the stored token is the right one.
   console.log(`[account] token for ${method} ${path}:`, describeToken(token));
-  if (body !== undefined && !isForm) console.log(`[account] payload for ${method} ${path}: ${JSON.stringify(body)}`);
+  if (body !== undefined && !isForm)
+    console.log(
+      `[account] payload for ${method} ${path}: ${JSON.stringify(body)}`,
+    );
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetchWithRetry(`${API_BASE}${path}`, {
     method,
     headers: {
       Accept: "application/json",
@@ -46,7 +94,9 @@ export async function driverFetch(
   }
 
   // TEMP DEBUG LOGGING — remove once the response shapes are confirmed.
-  console.log(`[account] ${method} ${path}`, { status: res.status, body: data });
+  console.log(
+    `[account] ${method} ${path} ${res.status} ${JSON.stringify(data).slice(0, 600)}`,
+  );
 
   if (!res.ok) {
     const msg = Array.isArray(data?.message)
