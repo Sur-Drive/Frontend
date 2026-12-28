@@ -67,6 +67,8 @@ interface PassengerRideContextValue {
   completeRide: (fare: number) => void;
 
   resetRide: () => void;
+
+  setRideId: (rideId: string | null) => void;
 }
 
 const initialRideState: PassengerRideState = {
@@ -118,6 +120,16 @@ export function PassengerRideProvider({
     },
     [],
   );
+
+  const setRideId = useCallback(
+  (rideId: string | null) => {
+    setRide((previous) => ({
+      ...previous,
+      rideId,
+    }));
+  },
+  [],
+);
 
   const setDestination = useCallback(
     (location: RideLocation | null) => {
@@ -192,14 +204,23 @@ export function PassengerRideProvider({
     [],
   );
 
-  const setPromoCode = (
-  code: string | null,
-) => {
-  setRide((previous) => ({
-    ...previous,
-    promoCode: code,
-  }));
-};
+//   const setPromoCode = (
+//   code: string | null,
+// ) => {
+//   setRide((previous) => ({
+//     ...previous,
+//     promoCode: code,
+//   }));
+// };
+const setPromoCode = useCallback(
+  (promoCode: string | null) => {
+    setRide((previous) => ({
+      ...previous,
+      promoCode,
+    }));
+  },
+  [],
+);
 
   const setPaymentMethod = useCallback(
     (paymentMethod: PaymentMethod) => {
@@ -290,70 +311,131 @@ export function PassengerRideProvider({
     setRide(initialRideState);
   }, []);
 
-  const value = useMemo(
-    () => ({
-      ride,
-setPromoCode,
-      setPickup,
-      setDestination,
+//   const value = useMemo(
+//     () => ({
+//       ride,
 
-      swapLocations,
+//        setRideId,
+// setPromoCode,
+//       setPickup,
+//       setDestination,
 
-      addStop,
-      removeStop,
-      updateStop,
+//       swapLocations,
 
-      selectRide,
+//       addStop,
+//       removeStop,
+//       updateStop,
 
-      setPaymentMethod,
-      applyPromo,
+//       selectRide,
 
-      setRideStatus,
+//       setPaymentMethod,
+//       applyPromo,
 
-      setDriver,
+//       setRideStatus,
 
-      setEstimatedFare,
+//       setDriver,
 
-      setTripInfo,
+//       setEstimatedFare,
 
-      setVerificationCode,
+//       setTripInfo,
 
-      completeRide,
+//       setVerificationCode,
 
-      resetRide,
-    }),
-    [
-      ride,
+//       completeRide,
 
-      setPickup,
-      setDestination,
+//       resetRide,
+//     }),
+//     [
+//       ride,
 
-      swapLocations,
+//       setPickup,
+//       setDestination,
 
-      addStop,
-      removeStop,
-      updateStop,
+//       swapLocations,
 
-      selectRide,
+//       addStop,
+//       removeStop,
+//       updateStop,
 
-      setPaymentMethod,
-      applyPromo,
+//       selectRide,
 
-      setRideStatus,
+//       setPaymentMethod,
+//       applyPromo,
 
-      setDriver,
+//       setRideStatus,
 
-      setEstimatedFare,
+//       setDriver,
 
-      setTripInfo,
+//       setEstimatedFare,
 
-      setVerificationCode,
+//       setTripInfo,
 
-      completeRide,
+//       setVerificationCode,
 
-      resetRide,
-    ],
-  );
+//       completeRide,
+
+//       resetRide,
+//     ],
+//   );
+
+const value = useMemo<PassengerRideContextValue>(
+  () => ({
+    ride,
+
+    setRideId,
+
+    setPickup,
+    setDestination,
+    swapLocations,
+
+    addStop,
+    removeStop,
+    updateStop,
+
+    selectRide,
+
+    setPaymentMethod,
+    setPromoCode,
+    applyPromo,
+
+    setRideStatus,
+    setDriver,
+    setEstimatedFare,
+    setTripInfo,
+    setVerificationCode,
+
+    completeRide,
+    resetRide,
+  }),
+  [
+    ride,
+
+    setRideId,
+
+    setPickup,
+    setDestination,
+    swapLocations,
+
+    addStop,
+    removeStop,
+    updateStop,
+
+    selectRide,
+
+    setPaymentMethod,
+    setPromoCode,
+    applyPromo,
+
+    setRideStatus,
+    setDriver,
+    setEstimatedFare,
+    setTripInfo,
+    setVerificationCode,
+
+    completeRide,
+    resetRide,
+  ],
+);
 
   return (
     <PassengerRideContext.Provider
